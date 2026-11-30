@@ -1,0 +1,42 @@
+[
+  {
+    "ticker": "COST",
+    "checkpoint": "midday",
+    "decision": "approve",
+    "terms": {
+      "qty": 2.0,
+      "source": "auto"
+    },
+    "timestamp": "2026-11-30T17:36:02.634416+00:00"
+  },
+  {
+    "ticker": "MCD",
+    "checkpoint": "midday",
+    "decision": "approve",
+    "terms": {
+      "qty": 4.0,
+      "source": "auto"
+    },
+    "timestamp": "2026-11-30T17:36:07.265152+00:00"
+  },
+  {
+    "ticker": "DIS",
+    "checkpoint": "midday",
+    "decision": "approve",
+    "terms": {
+      "qty": 28.0,
+      "source": "auto"
+    },
+    "timestamp": "2026-11-30T17:36:32.111130+00:00"
+  },
+  {
+    "ticker": "LLY",
+    "checkpoint": "midday",
+    "decision": "approve",
+    "terms": {
+      "qty": 1.0,
+      "source": "auto"
+    },
+    "timestamp": "2026-11-30T17:36:36.973655+00:00"
+  }
+]
