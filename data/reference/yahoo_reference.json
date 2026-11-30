@@ -157,16 +157,16 @@
    }
   },
   "GE": {
-   "at": "2026-11-23T14:41:59.375761+00:00",
+   "at": "2026-11-30T14:42:40.474015+00:00",
    "value": {
     "debtToEquity": 115.989,
-    "forwardPE": 33.989937,
-    "marketCap": 326699384832,
+    "forwardPE": 35.1503,
+    "marketCap": 337885429760,
     "profitMargins": 0.17313999,
     "returnOnEquity": 0.50165004,
     "revenueGrowth": 0.159,
     "totalRevenue": 52576002048,
-    "trailingPE": 36.132
+    "trailingPE": 36.574947
    }
   },
   "GKOS": {
@@ -352,29 +352,29 @@
    }
   },
   "KO": {
-   "at": "2026-11-23T14:41:46.849183+00:00",
+   "at": "2026-11-30T14:42:12.596462+00:00",
    "value": {
     "debtToEquity": 107.449,
-    "forwardPE": 27.18019,
-    "marketCap": 413176201216,
+    "forwardPE": 27.34291,
+    "marketCap": 415649824768,
     "profitMargins": 0.28654,
     "returnOnEquity": 0.40592998,
     "revenueGrowth": 0.074,
     "totalRevenue": 51053998080,
-    "trailingPE": 28.331858
+    "trailingPE": 28.501474
    }
   },
   "LIN": {
-   "at": "2026-11-23T14:42:08.487948+00:00",
+   "at": "2026-11-30T14:42:49.776337+00:00",
    "value": {
     "debtToEquity": 65.135,
-    "forwardPE": 25.97624,
-    "marketCap": 233285713920,
+    "forwardPE": 27.073372,
+    "marketCap": 243220283392,
     "profitMargins": 0.19336,
     "returnOnEquity": 0.17723,
     "revenueGrowth": 0.092,
     "totalRevenue": 36238000128,
-    "trailingPE": 33.74203
+    "trailingPE": 34.64977
    }
   },
   "LLY": {
