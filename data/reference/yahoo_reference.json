@@ -131,16 +131,16 @@
    }
   },
   "DIS": {
-   "at": "2026-11-23T20:46:53.799394+00:00",
+   "at": "2026-11-30T20:47:05.846593+00:00",
    "value": {
-    "debtToEquity": null,
-    "forwardPE": 14.093837,
-    "marketCap": 205305167872,
-    "profitMargins": null,
-    "returnOnEquity": null,
-    "revenueGrowth": null,
-    "totalRevenue": null,
-    "trailingPE": 21.34991
+    "debtToEquity": 40.34,
+    "forwardPE": 15.018007,
+    "marketCap": 219379335168,
+    "profitMargins": 0.09672,
+    "returnOnEquity": 0.09127,
+    "revenueGrowth": 0.155,
+    "totalRevenue": 102343999488,
+    "trailingPE": 22.533335
    }
   },
   "EWZS": {
@@ -209,16 +209,16 @@
    }
   },
   "HD": {
-   "at": "2026-11-23T20:46:57.841844+00:00",
+   "at": "2026-11-30T20:47:10.443316+00:00",
    "value": {
-    "debtToEquity": 345.258,
-    "forwardPE": 22.01757,
-    "marketCap": 345889013760,
+    "debtToEquity": 341.739,
+    "forwardPE": 22.816025,
+    "marketCap": 358490898432,
     "profitMargins": 0.08375,
     "returnOnEquity": 0.94803,
     "revenueGrowth": 0.049,
     "totalRevenue": 171222007808,
-    "trailingPE": 24.075695
+    "trailingPE": 24.948786
    }
   },
   "HIMS": {
