@@ -1,0 +1,32 @@
+[
+  {
+    "ticker": "COST",
+    "checkpoint": "market_open",
+    "decision": "approve",
+    "terms": {
+      "qty": 1.0,
+      "source": "auto"
+    },
+    "timestamp": "2026-12-01T14:41:45.818795+00:00"
+  },
+  {
+    "ticker": "DIS",
+    "checkpoint": "market_open",
+    "decision": "approve",
+    "terms": {
+      "qty": 14.0,
+      "source": "auto"
+    },
+    "timestamp": "2026-12-01T14:42:09.381605+00:00"
+  },
+  {
+    "ticker": "LLY",
+    "checkpoint": "market_open",
+    "decision": "approve",
+    "terms": {
+      "qty": 1.0,
+      "source": "auto"
+    },
+    "timestamp": "2026-12-01T14:42:14.533582+00:00"
+  }
+]
