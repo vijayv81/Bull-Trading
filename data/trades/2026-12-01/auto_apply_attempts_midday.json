@@ -1,0 +1,26 @@
+[
+  {
+    "ticker": "PG",
+    "status": "refused",
+    "reason": "PG would reach 5.95% of the 72,075.15 portfolio (4,289.67 incl. 3,597.51 already held), over the 5.0% cap.",
+    "checkpoint": "midday"
+  },
+  {
+    "ticker": "DIS",
+    "status": "deferred",
+    "reason": "Price $131.25 is 98% of the way up its 1-month range ($111.77-$131.57) and 3.2% above its 1-week average $127.03 \u2014 waiting for a pullback toward $127.03 would buy it cheaper.",
+    "checkpoint": "midday"
+  },
+  {
+    "ticker": "LLY",
+    "status": "refused",
+    "reason": "Buying LLY would take the active (non-SPY) positions to 36.2% of the 72,077.30 portfolio (26,089.01), over the 35.0% satellite cap (risk_limits.yaml -> core.satellite_max_pct_of_portfolio).",
+    "checkpoint": "midday"
+  },
+  {
+    "ticker": "HD",
+    "status": "refused",
+    "reason": "Buying HD would take the active (non-SPY) positions to 35.2% of the 72,073.82 portfolio (25,394.64), over the 35.0% satellite cap (risk_limits.yaml -> core.satellite_max_pct_of_portfolio).",
+    "checkpoint": "midday"
+  }
+]
