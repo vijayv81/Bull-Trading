@@ -560,16 +560,16 @@
    }
   },
   "TSLA": {
-   "at": "2026-11-25T14:42:53.515165+00:00",
+   "at": "2026-12-02T17:36:17.333740+00:00",
    "value": {
     "debtToEquity": 18.295,
-    "forwardPE": 167.18536,
-    "marketCap": 1426906021888,
+    "forwardPE": 195.70494,
+    "marketCap": 1670316949504,
     "profitMargins": 0.031070001,
     "returnOnEquity": 0.03844,
     "revenueGrowth": -0.002,
     "totalRevenue": 103569997824,
-    "trailingPE": 396.6923
+    "trailingPE": 464.36264
    }
   },
   "TXN": {
