@@ -235,16 +235,16 @@
    }
   },
   "HON": {
-   "at": "2026-11-25T17:36:39.563134+00:00",
+   "at": "2026-12-02T20:46:57.147696+00:00",
    "value": {
     "debtToEquity": 76.101,
-    "forwardPE": 22.698206,
-    "marketCap": 71139090432,
+    "forwardPE": 24.030775,
+    "marketCap": 75315527680,
     "profitMargins": 0.18684,
     "returnOnEquity": 0.44387,
     "revenueGrowth": 0.013,
     "totalRevenue": 37743001600,
-    "trailingPE": 11.113535
+    "trailingPE": 11.593553
    }
   },
   "HZN": {
@@ -378,16 +378,16 @@
    }
   },
   "LLY": {
-   "at": "2026-11-25T17:36:45.798640+00:00",
+   "at": "2026-12-02T20:47:01.579735+00:00",
    "value": {
     "debtToEquity": 122.925,
-    "forwardPE": 27.330612,
-    "marketCap": 1238420553728,
+    "forwardPE": 27.593912,
+    "marketCap": 1255442743296,
     "profitMargins": 0.31898,
     "returnOnEquity": 0.86024004,
     "revenueGrowth": 0.386,
     "totalRevenue": 86461997056,
-    "trailingPE": 45.125607
+    "trailingPE": 46.317123
    }
   },
   "MA": {
