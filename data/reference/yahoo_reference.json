@@ -14,16 +14,16 @@
    }
   },
   "ABBV": {
-   "at": "2026-11-25T14:42:05.204720+00:00",
+   "at": "2026-12-02T14:42:13.004373+00:00",
    "value": {
     "debtToEquity": null,
-    "forwardPE": 18.451387,
-    "marketCap": 528941481984,
+    "forwardPE": 17.856195,
+    "marketCap": 511879249920,
     "profitMargins": 0.15666,
     "returnOnEquity": null,
     "revenueGrowth": 0.103,
     "totalRevenue": 66013999104,
-    "trailingPE": 51.415806
+    "trailingPE": 49.757267
    }
   },
   "AMD": {
@@ -40,16 +40,16 @@
    }
   },
   "AMZN": {
-   "at": "2026-11-19T14:42:26.747755+00:00",
+   "at": "2026-12-02T14:42:28.071357+00:00",
    "value": {
     "debtToEquity": 49.681,
-    "forwardPE": 24.879921,
-    "marketCap": 2939443478528,
+    "forwardPE": 24.28044,
+    "marketCap": 2868617412608,
     "profitMargins": 0.16900998,
     "returnOnEquity": 0.27416,
     "revenueGrowth": 0.121,
     "totalRevenue": 797455024128,
-    "trailingPE": 21.975748
+    "trailingPE": 21.446241
    }
   },
   "ANF": {
@@ -508,16 +508,16 @@
    }
   },
   "PG": {
-   "at": "2026-11-25T14:42:15.403761+00:00",
+   "at": "2026-12-02T14:42:21.510296+00:00",
    "value": {
     "debtToEquity": 70.343,
-    "forwardPE": 23.33686,
-    "marketCap": 401671815168,
+    "forwardPE": 23.209682,
+    "marketCap": 399724871680,
     "profitMargins": 0.18229,
     "returnOnEquity": 0.29609,
     "revenueGrowth": 0.04,
     "totalRevenue": 87921999872,
-    "trailingPE": 26.099398
+    "trailingPE": 25.972893
    }
   },
   "PLTR": {
@@ -573,16 +573,16 @@
    }
   },
   "TXN": {
-   "at": "2026-11-19T17:36:38.321927+00:00",
+   "at": "2026-12-02T14:42:45.330167+00:00",
    "value": {
     "debtToEquity": 70.654,
-    "forwardPE": 24.890524,
-    "marketCap": 264573059072,
+    "forwardPE": 24.627348,
+    "marketCap": 264664449024,
     "profitMargins": 0.34252998,
     "returnOnEquity": 0.39723998,
     "revenueGrowth": 0.277,
     "totalRevenue": 20765999104,
-    "trailingPE": 37.553825
+    "trailingPE": 36.205
    }
   },
   "UNH": {
@@ -651,16 +651,16 @@
    }
   },
   "WMT": {
-   "at": "2026-11-25T14:42:18.802165+00:00",
+   "at": "2026-12-02T14:42:25.010540+00:00",
    "value": {
-    "debtToEquity": 76.013,
-    "forwardPE": 41.068054,
-    "marketCap": 1055082151936,
+    "debtToEquity": 77.307,
+    "forwardPE": 39.568813,
+    "marketCap": 1011505364992,
     "profitMargins": 0.02802,
     "returnOnEquity": 0.20552999,
     "revenueGrowth": 0.052,
     "totalRevenue": 745178988544,
-    "trailingPE": 48.036232
+    "trailingPE": 46.282608
    }
   },
   "XOM": {
