@@ -1,0 +1,12 @@
+[
+  {
+    "ticker": "DIS",
+    "checkpoint": "pre_close",
+    "decision": "approve",
+    "terms": {
+      "qty": 18.0,
+      "source": "auto"
+    },
+    "timestamp": "2026-12-03T20:47:01.357183+00:00"
+  }
+]
