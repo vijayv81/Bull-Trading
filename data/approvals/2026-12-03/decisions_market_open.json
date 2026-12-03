@@ -1,0 +1,12 @@
+[
+  {
+    "ticker": "DIS",
+    "checkpoint": "market_open",
+    "decision": "approve",
+    "terms": {
+      "qty": 13.0,
+      "source": "auto"
+    },
+    "timestamp": "2026-12-03T14:42:37.512573+00:00"
+  }
+]
