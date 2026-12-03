@@ -404,16 +404,16 @@
    }
   },
   "MCD": {
-   "at": "2026-11-26T13:46:15.967566+00:00",
+   "at": "2026-12-03T13:46:58.301826+00:00",
    "value": {
     "debtToEquity": null,
-    "forwardPE": 20.764332,
-    "marketCap": 200089976832,
+    "forwardPE": 20.424158,
+    "marketCap": 196631642112,
     "profitMargins": 0.32377,
     "returnOnEquity": null,
     "revenueGrowth": 0.011,
     "totalRevenue": 27782000640,
-    "trailingPE": 22.428797
+    "trailingPE": 22.04114
    }
   },
   "META": {
