@@ -1,0 +1,22 @@
+[
+  {
+    "ticker": "MCD",
+    "checkpoint": "pre_close",
+    "decision": "approve",
+    "terms": {
+      "qty": 3.0,
+      "source": "auto"
+    },
+    "timestamp": "2026-12-04T20:46:43.501850+00:00"
+  },
+  {
+    "ticker": "LLY",
+    "checkpoint": "pre_close",
+    "decision": "approve",
+    "terms": {
+      "qty": 1.0,
+      "source": "auto"
+    },
+    "timestamp": "2026-12-04T20:47:09.037086+00:00"
+  }
+]
