@@ -1,0 +1,22 @@
+[
+  {
+    "ticker": "COST",
+    "checkpoint": "market_open",
+    "decision": "approve",
+    "terms": {
+      "qty": 1.0,
+      "source": "auto"
+    },
+    "timestamp": "2026-12-04T14:41:29.809991+00:00"
+  },
+  {
+    "ticker": "MCD",
+    "checkpoint": "market_open",
+    "decision": "approve",
+    "terms": {
+      "qty": 2.0,
+      "source": "auto"
+    },
+    "timestamp": "2026-12-04T14:41:34.181024+00:00"
+  }
+]

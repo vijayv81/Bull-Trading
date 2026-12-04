@@ -638,16 +638,16 @@
    }
   },
   "VZ": {
-   "at": "2026-11-25T14:42:55.495760+00:00",
+   "at": "2026-12-04T14:41:58.680082+00:00",
    "value": {
     "debtToEquity": 182.021,
-    "forwardPE": 8.996131,
-    "marketCap": 197842403328,
+    "forwardPE": 9.183648,
+    "marketCap": 201966272512,
     "profitMargins": 0.1178,
     "returnOnEquity": 0.15787,
     "revenueGrowth": 0.015,
     "totalRevenue": 139386994688,
-    "trailingPE": 12.177296
+    "trailingPE": 12.431122
    }
   },
   "WMT": {
