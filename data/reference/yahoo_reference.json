@@ -599,16 +599,16 @@
    }
   },
   "UNP": {
-   "at": "2026-11-26T17:37:08.001703+00:00",
+   "at": "2026-12-04T17:35:59.616065+00:00",
    "value": {
     "debtToEquity": 141.303,
-    "forwardPE": 20.729383,
-    "marketCap": 177312448512,
+    "forwardPE": 21.037846,
+    "marketCap": 179950927872,
     "profitMargins": 0.28897,
     "returnOnEquity": 0.38747,
     "revenueGrowth": 0.153,
     "totalRevenue": 26363000832,
-    "trailingPE": 23.274572
+    "trailingPE": 23.75059
    }
   },
   "UVXY": {

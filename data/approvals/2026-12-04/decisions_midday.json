@@ -1,0 +1,12 @@
+[
+  {
+    "ticker": "LLY",
+    "checkpoint": "midday",
+    "decision": "approve",
+    "terms": {
+      "qty": 1.0,
+      "source": "auto"
+    },
+    "timestamp": "2026-12-04T17:36:02.409321+00:00"
+  }
+]
