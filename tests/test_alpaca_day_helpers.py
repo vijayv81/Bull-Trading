@@ -5,7 +5,7 @@ from trading_agent.data import alpaca_client as ac
 
 
 def _bars(*pairs):
-    return lambda symbol, lookback_days=120: [
+    return lambda symbol, lookback_days=120, **_: [
         {"close": close, "timestamp": f"{day}T04:00:00Z"} for day, close in pairs
     ]
 

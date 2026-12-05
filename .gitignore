@@ -17,6 +17,9 @@ data/raw/*
 data/processed/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
+# the same for each extra account (TRADING_PROFILE=<name>, config.py)
+profiles/*/data/raw/*
+profiles/*/data/processed/*
 
 # run logs
 logs/*

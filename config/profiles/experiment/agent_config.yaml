@@ -1,0 +1,10 @@
+# Experiment account overrides, merged over config/agent_config.yaml.
+# Names of the env vars holding this account's Alpaca keys, never the values
+# (plan §7.1): they are set in the cloud environment, not in any file.
+credentials:
+  alpaca_key_id_env_var: APCA_EXPERIMENT_API_KEY_ID
+  alpaca_secret_key_env_var: APCA_EXPERIMENT_API_SECRET_KEY
+
+notifications:
+  # The main account's daily summary already compares both accounts with SPY.
+  daily_summary_enabled: false

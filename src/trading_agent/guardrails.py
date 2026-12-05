@@ -351,6 +351,8 @@ def position_size_reason(
 
     if is_core(symbol):  # the index holding has its own, higher cap (core.max_position_pct_of_portfolio)
         cap = core_cfg().get("max_position_pct_of_portfolio", cap)
+    elif satellite_etf_symbol() == symbol.upper():  # so does the satellite ETF (core.satellite.etf)
+        cap = (satellite_cfg().get("etf") or {}).get("max_position_pct_of_portfolio", cap)
     elif instrument_class(symbol) != OPERATING:  # units/warrants get their own, lower cap
         cap = min(cap, blank_check_cfg()["max_position_pct_of_portfolio"])
     try:
@@ -387,6 +389,128 @@ def core_symbol() -> str | None:
 
 def is_core(symbol: str) -> bool:
     return core_symbol() == symbol.upper()
+
+
+# How the non-core slice is run (risk_limits.yaml -> core.satellite.mode):
+#   etf      - one diversified ETF (MTUM) at a fixed share; the agent buys no stocks.
+#   momentum - the agent's own monthly 12-1 momentum picks from the liquid universe,
+#              with research, earnings and entry-quality vetoes and broker-side stops.
+#   signals  - the original behaviour: the scored recommendations, bought by auto-apply.
+# No satellite block means "signals". Both etf and momentum are run by
+# execute/allocation.py at core.checkpoint, never by auto-apply.
+SATELLITE_MODES = ("etf", "momentum", "signals")
+
+
+def satellite_cfg() -> dict[str, Any]:
+    """core.satellite, or {} when the core is off or no satellite is configured."""
+    return dict(core_cfg().get("satellite") or {})
+
+
+def allocation_mode() -> str:
+    mode = str(satellite_cfg().get("mode") or "signals").lower()
+    if mode not in SATELLITE_MODES:
+        raise ValueError(f"core.satellite.mode must be one of {SATELLITE_MODES}, not {mode!r}")
+    return mode
+
+
+def satellite_etf_symbol() -> str | None:
+    etf = satellite_cfg().get("etf") or {}
+    return str(etf["symbol"]).upper() if allocation_mode() == "etf" and etf.get("symbol") else None
+
+
+def is_allocation_fund(symbol: str) -> bool:
+    """The core index fund or the satellite ETF: diversified funds the allocation
+    holds on purpose, never scored, never a sector bet, with their own caps."""
+    return is_core(symbol) or satellite_etf_symbol() == symbol.upper()
+
+
+def allocation_buy_reason(rec: dict[str, Any]) -> str | None:
+    """While the satellite is an ETF or the momentum picks, every BUY comes from
+    execute/allocation.py (its recommendations carry `allocation: True`). A BUY
+    from the scored recommendations, auto or by hand, is refused: in etf mode the
+    account holds no individual stocks by design, and in momentum mode the picks
+    are chosen by rank, not by the confidence score. `core.satellite.mode:
+    signals` restores scored BUYs."""
+    if str(rec.get("action", "")).upper() != "BUY" or rec.get("allocation") or rec.get("core"):
+        return None
+    mode = allocation_mode()
+    if mode == "signals" or is_allocation_fund(str(rec.get("ticker", ""))):
+        return None
+    return (
+        f"New BUYs of individual stocks come only from the allocation (risk_limits.yaml -> "
+        f"core.satellite.mode: {mode}); a scored recommendation is not bought. "
+        "Set the mode to `signals` to buy on the score again."
+    )
+
+
+def earnings_blackout_reason(symbol: str, side: str, on: str | None = None) -> str | None:
+    """Refuse a BUY within execution.earnings_blackout.days_before trading days
+    before, or days_after trading days after, an earnings report. 6 of the 7
+    stop-outs from 10-16 to 11-18 were bought within days of one (PLTR and XOM
+    held through it; CVX, PFE, MSFT and LLY bought just after).
+
+    BUY only. Funds have no earnings report. An unknown date does not block: the
+    dates come from Yahoo (data/market_data.get_earnings_dates), best effort like
+    the sector label, and a Yahoo outage must not stop every BUY."""
+    cfg = load_risk_limits().get("execution", {}).get("earnings_blackout") or {}
+    if side.upper() != "BUY" or not cfg.get("enabled") or is_allocation_fund(symbol):
+        return None
+    import numpy as np
+
+    from trading_agent.data.market_data import get_earnings_dates
+
+    dates = get_earnings_dates(symbol)
+    if not dates:
+        return None
+    day = on or today()
+    before, after = int(cfg.get("days_before", 5)), int(cfg.get("days_after", 2))
+    for report in dates:
+        gap = int(np.busday_count(day, report)) if report >= day else -int(np.busday_count(report, day))
+        if -after <= gap <= before:
+            when = "today" if gap == 0 else (f"in {gap} trading day(s)" if gap > 0 else f"{-gap} trading day(s) ago")
+            return (
+                f"{symbol} reports earnings on {report} ({when}); no new BUY from {before} trading days "
+                f"before to {after} after a report (risk_limits.yaml -> execution.earnings_blackout)."
+            )
+    return None
+
+
+CHECKPOINT_CLOCK_ET = {"pre_open": (8, 45), "market_open": (9, 40), "midday": (12, 30), "pre_close": (15, 45)}
+
+
+def market_session_reason(checkpoint: str, now: Any = None) -> str | None:
+    """Why `checkpoint` should not run now: the market is closed today (a weekend
+    or holiday; all four checkpoints ran on Thanksgiving 2026-11-26), or it closed
+    early and this checkpoint comes after the close (15:45 pre_close on a 13:00
+    half-day, as on 11-27 and 12-24).
+
+    Fails OPEN when the calendar can't be read: a holiday run only produces orders
+    the market rejects, while a wrongly skipped day misses the stop-loss checks.
+    `execution.skip_closed_sessions: false` turns the check off."""
+    if not load_risk_limits().get("execution", {}).get("skip_closed_sessions", True):
+        return None
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    et = ZoneInfo("America/New_York")
+    now = now or datetime.now(et)
+    day = now.strftime("%Y-%m-%d")
+    try:
+        from trading_agent.data.alpaca_client import get_trading_session
+
+        session = get_trading_session(day)
+    except Exception as exc:  # noqa: BLE001
+        print(f"Could not read the market calendar ({exc}); running {checkpoint} anyway.")
+        return None
+    if session is None:
+        return f"The market is closed today ({day}), so the {checkpoint} checkpoint does not run."
+    _, close = session
+    if checkpoint != "pre_open" and now >= close:
+        return (
+            f"The market closed early today at {close.astimezone(et):%H:%M} ET, before the {checkpoint} "
+            "checkpoint, so it does not run."
+        )
+    return None
 
 
 def buy_checkpoint_reason(rec: dict[str, Any]) -> str | None:
@@ -685,7 +809,10 @@ def stale_recommendation_reason(rec: dict[str, Any]) -> str | None:
                 "re-run the checkpoint for a fresh recommendation before approving/executing."
             )
 
-    if cfg.get("reverify_technical", True) and not (rec.get("core") and is_core(symbol)):
+    # Allocation orders (the core, the satellite ETF, the momentum picks) are bought
+    # to a target or on rank, not on the technical signal, so it isn't re-checked.
+    allocation_order = (rec.get("core") and is_core(symbol)) or rec.get("allocation")
+    if cfg.get("reverify_technical", True) and not allocation_order:
         try:
             import pandas as pd
 
@@ -754,7 +881,7 @@ def sector_concentration_reason(symbol: str, side: str, qty: float) -> str | Non
     """
     if side.upper() != "BUY":
         return None
-    if is_core(symbol):  # a diversified index fund is not a sector bet
+    if is_allocation_fund(symbol):  # a diversified fund is not a sector bet
         return None
 
     cap = load_risk_limits().get("portfolio", {}).get("max_sector_concentration_pct")
@@ -777,11 +904,11 @@ def sector_concentration_reason(symbol: str, side: str, qty: float) -> str | Non
     # sector's total, not only exempt from its own check: at 34% of the account SPY
     # (no sector, so "Unclassified") alone filled that bucket past the 30% cap, and
     # every unclassified name was refused (CVX, V, AAPL, week to 2026-10-29).
-    core = core_symbol()
     other_sector_value = sum(
         abs(float(p.get("market_value") or 0.0))
         for p in positions
-        if str(p.get("symbol", "")).upper() not in (symbol.upper(), core)
+        if str(p.get("symbol", "")).upper() != symbol.upper()
+        and not is_allocation_fund(str(p.get("symbol", "")))
         and _sector_bucket(str(p.get("symbol", ""))) == sector
     )
     projected = other_sector_value + _existing_position_value(symbol) + qty * price

@@ -41,6 +41,14 @@ def _send_via_resend(to_addr: str, subject: str, text: str, html: str | None = N
     response.raise_for_status()
 
 
+def _profile_label(text: str) -> str:
+    """Every message from a second account (TRADING_PROFILE) is prefixed with it,
+    so its emails are never mistaken for the main account's."""
+    from trading_agent.config import MAIN_PROFILE, PROFILE
+
+    return text if PROFILE == MAIN_PROFILE else f"[{PROFILE}] {text}"
+
+
 def send_email(subject: str, body: str, html_body: str | None = None) -> bool:
     """Send to NOTIFY_EMAIL_ADDRESS. Returns False (no error) when that's
     unset — no destination configured is a normal, silent no-op, same as an
@@ -51,7 +59,7 @@ def send_email(subject: str, body: str, html_body: str | None = None) -> bool:
     to_addr = os.environ.get("NOTIFY_EMAIL_ADDRESS")
     if not to_addr:
         return False
-    _send_via_resend(to_addr, subject, body, html_body)
+    _send_via_resend(to_addr, _profile_label(subject), body, html_body)
     return True
 
 
@@ -64,5 +72,5 @@ def send_sms(body: str) -> bool:
     to_addr = os.environ.get("SMS_GATEWAY_ADDRESS")
     if not to_addr:
         return False
-    _send_via_resend(to_addr, subject="Bull-Trading", text=body)
+    _send_via_resend(to_addr, subject="Bull-Trading", text=_profile_label(body))
     return True

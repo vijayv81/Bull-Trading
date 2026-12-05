@@ -18,7 +18,7 @@ def isolated(monkeypatch):
     # The pre_open BUY block and the core top-up have their own tests
     # (tests/test_core_and_checkpoint_rules.py); off here so these stay about what they test.
     monkeypatch.setattr(orch, "buy_checkpoint_reason", lambda rec: None)
-    monkeypatch.setattr(orch, "core_rebalance", lambda checkpoint: [])
+    monkeypatch.setattr(orch, "allocation_rebalance", lambda checkpoint: [])
     monkeypatch.setattr(orch, "core_symbol", lambda: None)
     # These tests predate liquid sourcing (tests/test_research_resilience.py covers it):
     # keep the movers path, and never send a real outage email from a test.

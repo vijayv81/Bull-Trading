@@ -146,7 +146,7 @@ def checkpoint(monkeypatch):
     monkeypatch.setattr(orch, "save_recommendation", lambda r: None)
     monkeypatch.setattr(orch, "assess_entry", lambda *a, **k: None)
     monkeypatch.setattr(orch, "buy_checkpoint_reason", lambda rec: None)
-    monkeypatch.setattr(orch, "core_rebalance", lambda cp: [])
+    monkeypatch.setattr(orch, "allocation_rebalance", lambda cp: [])
     monkeypatch.setattr(orch, "core_symbol", lambda: None)
     monkeypatch.setattr(orch, "sourcing_cfg", lambda cfg: {"mode": "movers"})
     monkeypatch.setattr(orch, "notify_digest", lambda *a, **k: None)

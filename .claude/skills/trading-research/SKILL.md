@@ -104,15 +104,29 @@ checkpoint's output" below — it's the audit trail showing why this checkpoint
 has no recommendations, and the daily summary lists it under "Halted
 checkpoints".
 
-## The core holding (SPY) and pre_open
+## The target allocation, BUY timing and closed markets
 
-Since 2026-10-12 a checkpoint may also report an order for the **core holding**
-(SPY, `source: core`): that is the index core being topped up toward its target at
-midday (`risk_limits.yaml -> core`), not a recommendation, and it needs no action.
-SPY is never researched or scored by the checkpoint itself. Also, **no new BUY is
-proposed at pre_open** (`execution.no_new_buys_at_checkpoints`): a BUY there shows
-as HOLD with `blocked_checkpoint`. Exits are unaffected. Report both plainly; do not
-edit config to change either.
+Since 2026-12-05 the account runs a **target allocation** (`risk_limits.yaml ->
+core`, `execute/allocation.py`): 80% SPY and a 20% satellite. On the main account the
+satellite is the MTUM ETF (`core.satellite.mode: etf`); on the experiment account
+(`TRADING_PROFILE=experiment`) it is the agent's own monthly momentum picks (`mode:
+momentum`). Only the `pre_close` run rebalances. Its orders carry `source:
+allocation`; they are not recommendations and need no action. Report what it did:
+the stocks it sold, the SPY/MTUM (or pick) BUYs, any refusal and its reason, and on
+the experiment account the month's picks, the vetoes, and the stop orders placed at
+the broker (`Protective stop ...` lines).
+
+While the mode is `etf` or `momentum`, the checkpoint researches no new stocks: only
+individual stocks still held outside the allocation are scored, so their stop-loss
+can fire. A scored BUY shows as HOLD with `blocked_allocation`. **No new BUY is
+proposed before pre_close** (`execution.no_new_buys_at_checkpoints`: pre_open,
+market_open, midday show HOLD with `blocked_checkpoint`), and none within an
+earnings window (`blocked_earnings`). Exits are unaffected.
+
+`SKIPPED: The market is closed today ...` (a holiday) or `... closed early ...` (a
+half-day, after the 13:00 close) means the checkpoint did nothing by design. Say so
+in one line; there is nothing to commit. Report all of this plainly; do not edit
+config to change any of it.
 
 ## When research fails (RESEARCH OUTAGE)
 

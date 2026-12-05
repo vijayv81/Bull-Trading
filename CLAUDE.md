@@ -6,10 +6,12 @@ GitHub for versioning. Built from the implementation plan dated 2026-09-20
 (the plan's section numbers, e.g. "§8", are referenced throughout the code).
 
 **Not a trading bot.** It proposes; it never executes without a human
-approval record on disk, with two deliberate, config-gated exceptions that write
+approval record on disk, with deliberate, config-gated exceptions that write
 their own decision record and then pass every guardrail: auto-apply
-(`operational.auto_apply`) and the index core-holding top-up (`core`, see "Exit
-sizing, no pre_open BUYs, and the core holding"). Nothing here is investment advice.
+(`operational.auto_apply`) and the target allocation (`core`: the index core plus
+the satellite, see "The 80/20 allocation"). The allocation's momentum picks also
+carry a stop order resting at the broker, an exit placed without a decision
+record (see the same section). Nothing here is investment advice.
 
 ## Two research paths, one data layer
 
@@ -63,8 +65,11 @@ src/trading_agent/
   scoring/                 recommendation_engine.py — confidence formula (plan §6)
   notify/                  approval_gateway.py — hard requirement gate (plan §8); senders.py — email/SMS over Resend's HTTPS API (plan §12)
   execute/                 order_manager.py — approval + kill-switch gated Alpaca submission; auto_pilot.py — opt-in auto-apply (see below);
-                           core_holding.py — tops up the index core holding (see "Core holding and satellite")
-  reporting/               report_builder.py — daily/weekly markdown reports + realized/unrealized P&L,
+                           allocation.py — the target allocation, 80% SPY + satellite (see "The 80/20 allocation");
+                           protective_stops.py — broker-side stops for the momentum picks;
+                           core_holding.py — the original core top-up (satellite.mode: signals)
+  reporting/               comparison.py — every account vs SPY in the daily summary;
+                           report_builder.py — daily/weekly markdown reports + realized/unrealized P&L,
                            plus the Saturday weekly learning review (see below)
   agents/                  interactive Claude Agent SDK research (see above)
   backtest/                engine.py — backtest_moving_average() (standalone SMA-crossover
@@ -74,6 +79,7 @@ routines/                 trading_checkpoints.md — spec for the 4 scheduled ro
                           weekly_learning_review.md — spec for the 5th, Saturday-only routine
 scripts/check_no_secrets.py   pre-commit credential scanner (plan §7.1 backstop)
 data/                     raw+processed are gitignored; recommendations/approvals/trades/performance ARE tracked (audit trail)
+config/profiles/<name>/   overrides for a second paper account (TRADING_PROFILE=<name>); its data and reports live in profiles/<name>/
 ```
 
 ## Credential policy (hard requirement, plan §7.1)
@@ -88,6 +94,10 @@ that's a deliberate change from the original scaffold once this plan's
 credential policy was implemented.
 
 Required env vars: `PERPLEXITY_API_KEY`, `APCA_API_KEY_ID`, `APCA_API_SECRET_KEY`.
+The experiment account (`TRADING_PROFILE=experiment`) reads its own Alpaca keys from
+`APCA_EXPERIMENT_API_KEY_ID` / `APCA_EXPERIMENT_API_SECRET_KEY`, named in
+`config/profiles/experiment/agent_config.yaml`; `alpaca_client` takes the names from
+`agent_config.yaml -> credentials` for whichever profile is running.
 (`GITHUB_TOKEN` is named in config for a future git-push helper; nothing
 currently reads it.)
 
@@ -553,6 +563,11 @@ else the IEX ask/midpoint as before, else the delayed ask. A limit is a cap: the
 order fills at the best available price up to it. A thin name is still refused:
 MGLD's consolidated spread was 16.4%.
 
+The one other order path is `execute/protective_stops.py`: a GTC stop SELL for a
+momentum pick, sized to the shares held (it can never open a short), placed via
+`alpaca_client.submit_stop_order()`. It is an exit resting at the broker, so it has
+no approval record; each placement is logged to `data/trades/<day>/protective_stops.json`.
+
 `allow_live_trading` in the same file is a second, independent guard —
 `data/alpaca_client.py:trading_client()` refuses to even construct a client
 if it's `true`; flipping it is deliberately not sufficient on its own.
@@ -653,6 +668,89 @@ into the top sliver of the range. `false` reverts to the original flat
 behavior: always exactly the cap for any actionable recommendation,
 confidence-blind.
 
+## The 80/20 allocation, the experiment account and the 2026-12-05 fixes
+
+Per user instruction 2026-12-05 ("80/20 with MTUM, implement 1-6", after a review
+of the account against SPY). The account was -27.7% since 9/17 against SPY -3.1%,
+all of it before the 10-16 fixes; since then it beat SPY (-0.95% vs -3.15% to
+12-03), but only because it held ~38% cash with a defensive tilt (it captured ~41%
+of SPY's moves both ways), and its picks trailed simple low-volatility ETFs. A
+2017-2026 test on survivorship-free ETFs found nothing that beat SPY in every
+12-month window; 80% SPY / 20% MTUM beat it in 7 of 10 years with a worst
+12-month lag of 4.7 points, where the old 35/35/30 split lagged it in 76% of
+12-month windows. Nothing here can guarantee beating SPY.
+
+**Target allocation** (`execute/allocation.py`, `risk_limits.yaml -> core`). At
+`core.checkpoint` (pre_close) it sells holdings outside the target, waits for those
+fills, then buys toward target from cash on hand (never margin): the core (SPY,
+80%, band 3) first, then the satellite. Every order goes through
+`submit_approved_order()` with a decision tagged `source: "allocation"` (bucket
+`allocation`), so every guardrail applies; the technical re-check is skipped
+(bought to a target or on rank, not on a signal). It never trims a fund over
+target. A daily-loss halt lets its sells run and holds its BUYs. The satellite,
+`core.satellite.mode`:
+- `etf` (main account): MTUM at 20% (cap 22%). The account holds no individual
+  stocks: the first pre_close run sells the ones held and buys SPY and MTUM in one
+  go (`max_order_pct_of_portfolio: 80`). A scored BUY is refused
+  (`guardrails.allocation_buy_reason()`, HOLD with `blocked_allocation` at scoring),
+  and the checkpoints research nothing new: only stocks still held outside the
+  allocation are scored, for their stop-loss.
+- `momentum` (experiment account): once a month (the first run in a new ET month,
+  `data/allocation/momentum_state.json`) the 54-name liquid universe is ranked on
+  12-1 momentum from adjusted bars; the top 5 are held at 4% each and a held pick
+  stays while it ranks in the top 10. Between rebalances a stopped-out slot stays in
+  cash. Research is a veto, not the buyer: a candidate is skipped for the earnings
+  blackout, a failing entry-quality reading, the re-entry cooldown, or bearish
+  headlines (sentiment <= 0.25 on at least 2 keyword hits). Each pick gets a GTC
+  stop at the broker 12% under its entry (`execute/protective_stops.py`, synced
+  every run, cancelled before a sale). 12%, not the scored strategy's 4%: on
+  monthly-held picks a 4% stop was the worst setting tested (147 stop-outs, about 9
+  points a year below no stop); 12% kept most of the return and trimmed the worst
+  drawdown.
+- `signals`: the original scored stock-picking; only the core is topped up
+  (`core_holding.core_rebalance()`). This is the revert, with the old numbers
+  (midday, 35/5/10/40/35).
+
+**Experiment account** (`TRADING_PROFILE=experiment`, `config.py`). A second paper
+account runs the same core with `mode: momentum`, so the agent's picks are measured
+against MTUM with real fills. `config/profiles/experiment/*.yaml` is merged over the
+base config (its own keys, `auto_apply` off, `max_daily_trades: 8`); its data and
+reports live in `profiles/experiment/`; `data/reference/` (Yahoo cache) is shared.
+One routine, 15:55 ET (`routines/trading_checkpoints.md`). Its emails are prefixed
+`[experiment]`, and the main daily summary lists every account against SPY, today
+and since `reporting.comparison_since` (`reporting/comparison.py`; an unreadable
+account says unavailable).
+
+**The fixes that came with it**, each a one-line revert:
+- **Split-adjusted bars** (`alpaca_client.BAR_ADJUSTMENT = Adjustment.ALL`). Raw bars
+  showed the 4-for-1 splits of QUAL and MTUM on 11-05 as a -76% crash to the
+  technical score, the 52-week trend, the timing check and the entry-quality range.
+  `get_closing_price()` stays raw: it is compared with prices recorded on the day.
+- **BUYs only at pre_close** (`no_new_buys_at_checkpoints: [pre_open, market_open,
+  midday]`). About 75% of SPY's 2017-2026 return came overnight; since 10-16 the
+  account's market_open BUYs trailed SPY by 0.9 pt over 10 days, pre_close BUYs beat
+  it by 1.3 (16 and 10 trades).
+- **Earnings blackout** (`execution.earnings_blackout`, `guardrails.earnings_blackout_reason()`):
+  no new BUY from 5 trading days before to 2 after a report, at scoring and at the
+  order gate. 6 of the 7 stop-outs from 10-16 to 11-18 were bought around a report.
+  Dates from Yahoo (`market_data.get_earnings_dates()`, cached 7 days in
+  `data/reference/`); an unknown date does not block. Funds are exempt.
+- **Closed markets** (`execution.skip_closed_sessions`, `guardrails.market_session_reason()`):
+  a checkpoint skips a holiday (all four ran on Thanksgiving 11-26) and, on a
+  half-day, anything after the early close; `daily-summary` skips a holiday. Reads
+  Alpaca's calendar; fails open when it can't (a holiday run only places orders the
+  market rejects).
+- `trading-agent allocation status` shows current vs target; `allocation stops`
+  syncs the broker stops by hand.
+
+**Limits, stated plainly:** the 80/20 split and MTUM's edge come from one decade
+dominated by US large-cap tech, and MTUM's edge over SPY was small (15.0% vs 14.5% a
+year) with sharp reversals possible; the momentum picks' backtest used today's
+54-name list, so its absolute returns are inflated by hindsight; the research veto
+rests on a keyword lexicon whose sentiment was right 35% of the time; the account
+now takes ~100% of SPY's down days, so the 2% halt will trip on a large index drop;
+paper trading only.
+
 ## Fundamentals, blank-check units and warrants (scoring/fundamentals.py, instruments.py)
 
 Per user instruction 2026-10-10 ("fundamental and hit rate ... should be
@@ -741,6 +839,10 @@ Three changes, each a one-line revert in `risk_limits.yaml`:
    and 28% over the outcomes recorded so far.
 
 ## Exit sizing, no pre_open BUYs, and the core holding (2026-10-12)
+
+(The 35/35/30 core-and-satellite split below was replaced on 2026-12-05 by the
+80/20 target allocation; see "The 80/20 allocation". `core.satellite.mode: signals`
+with the old numbers restores it.)
 
 Per user instruction 2026-10-12, after the 10-12 session (-3.4% against SPY -0.1%,
 the account -26.5% since 9/17 against SPY +2.0%, and 91% in cash). Three changes.
@@ -1011,6 +1113,12 @@ it can never place.
    this bar). Cap: `risk_limits.yaml -> position.min_confidence_to_buy`
    (85, per user instruction 2026-09-30); fails closed if the recommendation
    has no `confidence` field at all.
+
+Since 2026-12-05 the order gate also runs `allocation_buy_reason()` (no scored BUY
+while the satellite is an ETF or momentum picks) and `earnings_blackout_reason()`,
+and `run_checkpoint()` first checks `market_session_reason()`; see "The 80/20
+allocation". The earnings and calendar checks read third-party data and deliberately
+fail open, unlike the account checks below.
 
 These **fail closed**: if Alpaca account state can't be read, the
 account-dependent checks report a breach rather than assume the portfolio is

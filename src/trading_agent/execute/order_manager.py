@@ -14,7 +14,9 @@ from typing import Any
 from trading_agent.config import TRADES_DIR, load_risk_limits
 from trading_agent.data.alpaca_client import submit_limit_order, submit_market_order
 from trading_agent.guardrails import (
+    allocation_buy_reason,
     daily_loss_reason,
+    earnings_blackout_reason,
     daily_trade_count_reason,
     buy_checkpoint_reason,
     entry_quality_reason,
@@ -73,6 +75,12 @@ def submit_approved_order(rec: dict[str, Any], qty: float, source: str = "human"
     if breach:
         raise OrderRefused(breach)
 
+    # Config only: while the satellite is an ETF or the momentum picks, a scored
+    # recommendation is never bought (risk_limits.yaml -> core.satellite.mode).
+    breach = allocation_buy_reason(rec)
+    if breach:
+        raise OrderRefused(breach)
+
     breach = daily_trade_count_reason(rec["action"])
     if breach:
         raise OrderRefused(breach)
@@ -86,6 +94,10 @@ def submit_approved_order(rec: dict[str, Any], qty: float, source: str = "human"
         )
     if is_expired(decision["timestamp"]):
         raise OrderRefused(f"Approval for {rec['ticker']} has expired.")
+
+    breach = earnings_blackout_reason(rec["ticker"], rec["action"])
+    if breach:
+        raise OrderRefused(breach)
 
     approved_qty = decision.get("terms", {}).get("qty", qty)
     if approved_qty:
