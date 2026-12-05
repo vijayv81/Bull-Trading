@@ -13,6 +13,7 @@ Command groups map onto the plan's modules:
     weekly-learning-review   -> reporting/report_builder.py, notify/approval_gateway.py
   propose-weights           -> scoring/recommendation_engine.py (never auto-applies)
   optimizations             -> optimizations.py (applies a clicked option, within fixed bounds)
+  allocation                -> execute/allocation.py, execute/protective_stops.py (core + satellite)
   notify-test / cron-status -> notify/senders.py, scheduling.py
   chat                      -> agents/orchestrator.py (interactive Claude Agent SDK research)
 """
@@ -218,8 +219,14 @@ def cmd_report(args: argparse.Namespace) -> None:
 
 
 def cmd_report_daily_summary(args: argparse.Namespace) -> None:
+    from trading_agent.guardrails import market_session_reason
     from trading_agent.notify.approval_gateway import notify_daily_summary
     from trading_agent.reporting.report_builder import build_daily_summary
+
+    closed = None if args.day else market_session_reason("pre_open")  # pre_open: only a full-day closure
+    if closed:
+        print(f"No daily summary: {closed}")
+        return
 
     summary = build_daily_summary(args.day)
     notify_daily_summary(summary, pr_url=args.pr_url)
@@ -386,6 +393,31 @@ def cmd_notify_test(args: argparse.Namespace) -> None:
             print(f"sms: failed — {exc}")
     else:
         print("sms: not in notifications.channel, skipped")
+
+
+def cmd_allocation_status(args: argparse.Namespace) -> None:
+    from trading_agent.execute.allocation import status
+
+    info = status()
+    print(f"Satellite mode: {info['mode']}. Equity {info['equity']:,.2f}, cash {info['cash_pct']:.1f}%.")
+    for row in info["rows"]:
+        target = "-" if row["target_pct"] is None else f"{row['target_pct']:.1f}%"
+        print(f"  {row['symbol']:6} {row['pct']:5.1f}%  target {target}")
+    state = info.get("momentum_state") or {}
+    if state:
+        print(f"Momentum picks for {state.get('month')}: {', '.join(state.get('picks') or []) or 'none'}")
+        for symbol, reason in (state.get("vetoes") or {}).items():
+            print(f"  vetoed {symbol}: {reason}")
+
+
+def cmd_allocation_stops(args: argparse.Namespace) -> None:
+    from trading_agent.execute.protective_stops import sync_stops
+
+    changes = sync_stops()
+    if not changes:
+        print("Protective stops already match the momentum picks held (or the satellite is not momentum).")
+    for change in changes:
+        print(f"  {change.get('ticker')}: {change.get('status')} {change.get('stop_price') or change.get('reason') or ''}")
 
 
 def cmd_cron_status(args: argparse.Namespace) -> None:
@@ -582,6 +614,15 @@ def build_parser() -> argparse.ArgumentParser:
                 help="Required for an option that loosens a guardrail (the ticket page's checkbox).",
             )
         decide.set_defaults(func=cmd_optimizations_decide, decision=decision, acknowledge_loosening=False)
+
+    allocation = sub.add_parser("allocation", help="The core + satellite target allocation (execute/allocation.py).")
+    allocation_sub = allocation.add_subparsers(dest="allocation_command", required=True)
+    allocation_sub.add_parser("status", help="Read-only: current vs target share of each holding.").set_defaults(
+        func=cmd_allocation_status
+    )
+    allocation_sub.add_parser(
+        "stops", help="Bring the momentum picks' broker-side stop orders in line with what is held."
+    ).set_defaults(func=cmd_allocation_stops)
 
     propose = sub.add_parser("propose-weights", help="Print (never apply) proposed scoring-weight changes.")
     propose.set_defaults(func=cmd_propose_weights)

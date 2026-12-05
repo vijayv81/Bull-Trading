@@ -297,6 +297,11 @@ def notify_daily_summary(summary: dict[str, Any], pr_url: str | None = None) -> 
         lines.append(f"Vs. {summary['benchmark_symbol']}: {summary['outperformance_pct']:+.2f} pts")
     if portfolio_pct is None or benchmark_pct is None:
         lines.append("(one or both returns unavailable today — see the weekly report's P&L section instead)")
+    if summary.get("account_comparison") and summary["account_comparison"].get("rows"):
+        from trading_agent.reporting.comparison import comparison_lines
+
+        lines.append("")
+        lines.extend(comparison_lines(summary["account_comparison"]))
 
     lines.append(f"Recommendations: {summary['recommendations_count']} | Trades: {summary['trades_count']}")
 
@@ -471,6 +476,14 @@ def _daily_summary_html(summary: dict[str, Any], pr_url: str | None = None) -> s
         inner += h.stat_card(f"Vs. {summary['benchmark_symbol']}", h.signed_pct(outperformance_pct) + " pts")
     if portfolio_pct is None or benchmark_pct is None:
         inner += h.muted("One or both returns unavailable today — see the weekly report's P&L section instead.")
+    if summary.get("account_comparison") and summary["account_comparison"].get("rows"):
+        from html import escape
+
+        from trading_agent.reporting.comparison import comparison_lines
+
+        comparison = comparison_lines(summary["account_comparison"])
+        inner += f'<div style="margin:12px 0 4px;font-weight:600;">{escape(comparison[0])}</div>'
+        inner += "".join(f'<div style="font-size:14px;margin:2px 0;">{escape(line[2:])}</div>' for line in comparison[1:])
     if summary.get("as_of_note"):
         inner += h.muted(summary["as_of_note"])
 

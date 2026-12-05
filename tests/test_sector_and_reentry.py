@@ -146,7 +146,7 @@ def test_a_buy_in_cooldown_is_reported_hold_at_scoring(monkeypatch):
         "save_recommendation": lambda r: None,
         "assess_entry": lambda *a, **k: None,
         "buy_checkpoint_reason": lambda rec: None,
-        "core_rebalance": lambda cp: [],
+        "allocation_rebalance": lambda cp: [],
         "core_symbol": lambda: None,
         "sourcing_cfg": lambda cfg: {"mode": "movers"},
         "notify_digest": lambda *a, **k: None,

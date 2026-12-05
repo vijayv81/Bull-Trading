@@ -1,0 +1,17 @@
+# Experiment account (second Alpaca paper account), per user instruction
+# 2026-12-05: the same 80% SPY core as the main account, but the 20% satellite is
+# the agent's own monthly momentum picks instead of MTUM, so the two accounts
+# show side by side whether the agent's picks beat the ETF. Merged over
+# config/risk_limits.yaml (config.py); run with TRADING_PROFILE=experiment.
+core:
+  satellite:
+    mode: momentum
+
+portfolio:
+  # The first rebalance buys SPY plus five picks in one session.
+  max_daily_trades: 8
+
+operational:
+  # Nothing here is bought on the score; execute/allocation.py places every order.
+  auto_apply:
+    enabled: false

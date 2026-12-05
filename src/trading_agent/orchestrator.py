@@ -32,8 +32,14 @@ from trading_agent.data.alpaca_client import (
     get_recent_bars,
 )
 from trading_agent.execute.auto_pilot import auto_apply
-from trading_agent.execute.core_holding import core_rebalance
+from trading_agent.execute.allocation import rebalance as allocation_rebalance
+from trading_agent.execute.protective_stops import sync_stops
 from trading_agent.guardrails import (
+    allocation_buy_reason,
+    allocation_mode,
+    earnings_blackout_reason,
+    is_allocation_fund,
+    market_session_reason,
     RoutineHalted,
     buy_checkpoint_reason,
     core_symbol,
@@ -295,6 +301,20 @@ def _score_tickers(
                 if cooldown:
                     rec["action"] = "HOLD"
                     rec["blocked_reentry"] = cooldown
+            # Earnings blackout (guardrails.earnings_blackout_reason()): 6 of 7 stop-outs
+            # from 10-16 to 11-18 were bought within days of a report.
+            if rec["action"] == "BUY":
+                earnings = earnings_blackout_reason(ticker, "BUY")
+                if earnings:
+                    rec["action"] = "HOLD"
+                    rec["blocked_earnings"] = earnings
+            # While the satellite is an ETF or the momentum picks, a scored BUY is
+            # never placed (guardrails.allocation_buy_reason()); said here, not hidden.
+            if rec["action"] == "BUY":
+                allocation_block = allocation_buy_reason(rec)
+                if allocation_block:
+                    rec["action"] = "HOLD"
+                    rec["blocked_allocation"] = allocation_block
             if exits_only and rec["action"] == "BUY":
                 rec["action"] = "HOLD"
                 rec["halted_no_new_buys"] = True
@@ -339,6 +359,13 @@ def run_checkpoint(checkpoint: str, extra_tickers: list[str] | None = None) -> l
     if checkpoint not in VALID_CHECKPOINTS:
         raise ValueError(f"Unknown checkpoint {checkpoint!r} — expected one of {VALID_CHECKPOINTS}")
 
+    # Holidays and half-days: all four checkpoints ran on Thanksgiving 2026-11-26
+    # with the market closed, and pre_close (15:45) comes after a 13:00 early close.
+    closed = market_session_reason(checkpoint)
+    if closed:
+        print(f"SKIPPED: {closed}")
+        return []
+
     # Halt before spending any research budget: past the daily loss cap there is
     # nothing this checkpoint should be proposing.
     halt = daily_loss_reason()
@@ -370,7 +397,11 @@ def run_checkpoint(checkpoint: str, extra_tickers: list[str] | None = None) -> l
     market_return_pct = get_market_return_pct("SPY")
 
     watchlist_tickers = set(load_watchlist()) | set(extra_tickers or [])
-    movers = get_market_movers()
+    # With the satellite run by execute/allocation.py (an ETF, or monthly momentum
+    # picks), no new stock is researched for a BUY here: only what is already held
+    # outside the allocation is scored, so its stop-loss can still fire.
+    mode = allocation_mode()
+    movers = get_market_movers() if mode == "signals" else {}
     # Movers only *seed* candidates (plan §4) — they go through the exact same
     # research, scoring, and (if enabled) auto_apply path as the core
     # watchlist. A mover isn't inherently more or less trusted than a
@@ -396,7 +427,9 @@ def run_checkpoint(checkpoint: str, extra_tickers: list[str] | None = None) -> l
     # raw movers were almost all names the entry filter refuses, so the active
     # slice made no BUY in ~200 recommendations. `mode: movers` is the revert.
     sourcing = sourcing_cfg(load_agent_config())
-    if sourcing["mode"] == "liquid":
+    if mode != "signals":
+        watchlist_tickers = set()
+    elif sourcing["mode"] == "liquid":
         if not exits_only:
             exclude = set(watchlist_tickers) | set(held_pnl) | ({core_symbol()} - {None})
             watchlist_tickers |= set(select_liquid_candidates(movers, exclude, sourcing))
@@ -434,6 +467,11 @@ def run_checkpoint(checkpoint: str, extra_tickers: list[str] | None = None) -> l
     if core:
         watchlist_tickers.discard(core)
         held_tickers.discard(core)
+    # The satellite ETF is the allocation's too; the momentum picks are exited by
+    # their broker-side stops and the monthly rebalance, never by the score.
+    held_tickers = {t for t in held_tickers if not is_allocation_fund(t)}
+    if mode == "momentum":
+        held_tickers = set()
     if exits_only:
         watchlist_tickers = set()
 
@@ -487,13 +525,19 @@ def run_checkpoint(checkpoint: str, extra_tickers: list[str] | None = None) -> l
             except Exception as exc:  # noqa: BLE001
                 print(f"Could not announce degraded research: {exc}")
 
-    # Core holding top-up (one checkpoint a day, never while entries are halted).
-    # Its own result, never a reason to fail the checkpoint.
-    if not exits_only:
-        try:
-            auto_results.extend(core_rebalance(checkpoint))
-        except Exception as exc:  # noqa: BLE001
-            print(f"Core holding top-up failed: {exc}")
+    # Target allocation (execute/allocation.py) at core.checkpoint: the core, the
+    # satellite ETF or momentum picks, and selling what is outside the target. It
+    # still runs while entries are halted, since its sells are exits; its BUYs wait.
+    # Then the momentum picks' broker-side stops are brought in line.
+    try:
+        auto_results.extend(allocation_rebalance(checkpoint))
+    except Exception as exc:  # noqa: BLE001
+        print(f"Allocation rebalance failed: {exc}")
+    try:
+        for change in sync_stops():
+            print(f"Protective stop {change.get('ticker')}: {change.get('status')} {change.get('reason') or change.get('stop_price', '')}")
+    except Exception as exc:  # noqa: BLE001
+        print(f"Protective stop sync failed: {exc}")
 
     notify_digest(
         results,

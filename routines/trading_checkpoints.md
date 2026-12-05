@@ -110,6 +110,31 @@ The trigger uses a `CRON_TZ=America/New_York` expression (`30 16 * * 1-5`), so
 it follows DST by itself — same as all five cloud routines now (see "Cloud
 cron schedules are DST-aware" below).
 
+## The experiment account (second paper account, 15:55 ET)
+
+Per user instruction 2026-12-05. The main account runs 80% SPY / 20% MTUM; a
+second Alpaca paper account runs the same 80% SPY core with the agent's own
+monthly momentum picks as the 20% satellite, so the two show side by side
+whether the agent's picks beat the ETF. One weekday routine,
+**`bull-trading-experiment` at 15:55 ET** (`CRON_TZ=America/New_York 55 15 * *
+1-5`), runs `TRADING_PROFILE=experiment trading-agent checkpoint pre_close` and
+commits `profiles/experiment/` (its own data and reports) plus
+`data/reference/`. That one run is all the account needs:
+
+- it researches nothing for a BUY (the satellite is chosen by rank, research only
+  vetoes a pick) and scores nothing (the picks exit by their stop or the monthly
+  rebalance, never by the score);
+- `execute/allocation.py` buys the core and, on the first run of each month,
+  re-picks the satellite; `execute/protective_stops.py` keeps one GTC stop per pick
+  at the broker, which fires on its own between runs.
+
+Its keys are `APCA_EXPERIMENT_API_KEY_ID` / `APCA_EXPERIMENT_API_SECRET_KEY` in the
+cloud environment (named in `config/profiles/experiment/agent_config.yaml`, never
+stored in a file). Its emails are prefixed `[experiment]`. It sends no daily
+summary of its own: the main account's 4:30pm summary compares both accounts with
+SPY ("Accounts vs SPY"). 15:55 runs after the main account's `pre_close` (15:45)
+so their snapshot commits don't race.
+
 ## Refining them
 
 When you correct the routine mid-run — "stop reporting the movers", "don't ask

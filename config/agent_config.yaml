@@ -149,6 +149,10 @@ notifications:
 # Reporting parameters — distinct from scoring/risk config above, these only
 # shape what a report looks back over, never a trading decision itself.
 reporting:
+  # The daily summary compares every configured account (main, and each
+  # config/profiles/<name>/) with SPY, today and since the close before this date:
+  # the day the 80/20 allocation and the experiment account started (2026-12-05).
+  comparison_since: "2026-12-07"
   # Per user instruction 2026-10-02 ("look broader into last 30 rolling days
   # to ensure analysis and predictions are more accurate"): the weekly
   # learning review (`trading-agent weekly-learning-review`,

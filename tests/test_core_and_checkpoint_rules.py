@@ -103,7 +103,7 @@ def test_a_unit_sell_is_not_capped_at_the_unit_buy_size(monkeypatch):
     monkeypatch.setattr(orch, "auto_apply", lambda recs, cp: [])
     monkeypatch.setattr(orch, "daily_loss_reason", lambda: None)
     monkeypatch.setattr(orch, "assess_entry", lambda *a, **k: None)
-    monkeypatch.setattr(orch, "core_rebalance", lambda cp: [])
+    monkeypatch.setattr(orch, "allocation_rebalance", lambda cp: [])
     monkeypatch.setattr(orch, "notify_digest", lambda *a, **k: None)
     monkeypatch.setattr(orch, "research_ticker", lambda t, c: {"headline_summary": "x", "sources": ["s"]})
     monkeypatch.setattr(
@@ -283,7 +283,7 @@ def test_the_core_symbol_is_never_researched_or_scored_by_the_satellite_pass(mon
     )
     seen = {}
     monkeypatch.setattr(orch, "notify_digest", lambda recs, cp, auto_results=None, **k: seen.update(auto=auto_results))
-    monkeypatch.setattr(orch, "core_rebalance", lambda cp: [{"ticker": "SPY", "status": "submitted", "qty": 9}])
+    monkeypatch.setattr(orch, "allocation_rebalance", lambda cp: [{"ticker": "SPY", "status": "submitted", "qty": 9}])
 
     orch.run_checkpoint("midday")
 
@@ -303,7 +303,7 @@ def test_a_core_failure_never_breaks_the_checkpoint(monkeypatch):
     def boom(cp):
         raise RuntimeError("core exploded")
 
-    monkeypatch.setattr(orch, "core_rebalance", boom)
+    monkeypatch.setattr(orch, "allocation_rebalance", boom)
     assert orch.run_checkpoint("midday") == []
 
 
@@ -313,7 +313,7 @@ def _score_one(monkeypatch, checkpoint, action):
     monkeypatch.setattr(orch, "get_positions", lambda: [])
     monkeypatch.setattr(orch, "daily_loss_reason", lambda: None)
     monkeypatch.setattr(orch, "core_symbol", lambda: None)
-    monkeypatch.setattr(orch, "core_rebalance", lambda cp: [])
+    monkeypatch.setattr(orch, "allocation_rebalance", lambda cp: [])
     monkeypatch.setattr(orch, "get_market_return_pct", lambda s: None)
     monkeypatch.setattr(orch, "get_fundamentals", lambda t: None)
     monkeypatch.setattr(orch, "get_recent_bars", lambda t, **k: [])

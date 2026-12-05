@@ -17,7 +17,7 @@ from datetime import datetime, timedelta, timezone
 import pandas as pd
 import yfinance as yf
 
-from trading_agent.config import DATA_DIR, RAW_DATA_DIR
+from trading_agent.config import RAW_DATA_DIR, REFERENCE_DIR
 
 # Yahoo rate-limits this project's cloud IP on its cookie ("crumb") endpoints:
 # on 2026-10-16..20 `Ticker.news` returned nothing ("Crumb fetch rate-limited
@@ -34,10 +34,11 @@ from trading_agent.config import DATA_DIR, RAW_DATA_DIR
 #   3. `.info` calls are spaced out (YAHOO_MIN_INTERVAL_S) and retried once
 #      after a back-off when Yahoo says "too many requests".
 YAHOO_RSS_URL = "https://feeds.finance.yahoo.com/rss/2.0/headline"
-REFERENCE_CACHE_PATH = DATA_DIR / "reference" / "yahoo_reference.json"
+REFERENCE_CACHE_PATH = REFERENCE_DIR / "yahoo_reference.json"
 SECTOR_TTL_DAYS = 30
 FUND_QUOTE_TYPES = {"ETF", "MUTUALFUND", "INDEX"}
 FUNDAMENTALS_TTL_DAYS = 7
+EARNINGS_TTL_DAYS = 7
 YAHOO_MIN_INTERVAL_S = 1.0
 YAHOO_RETRY_BACKOFF_S = 5.0
 _last_yahoo_call = 0.0
@@ -235,3 +236,36 @@ def get_fundamentals(ticker: str) -> dict | None:
             except Exception:
                 _FUNDAMENTALS_CACHE[ticker] = value if present else None  # stale beats nothing
     return _FUNDAMENTALS_CACHE[ticker]
+
+
+_EARNINGS_CACHE: dict[str, list[str] | None] = {}
+
+
+def get_earnings_dates(ticker: str) -> list[str] | None:
+    """Recent and upcoming earnings dates (ET, YYYY-MM-DD) from yfinance, free and
+    keyless like get_sector(). Used by guardrails.earnings_blackout_reason(): 6 of
+    the 7 stop-outs from 10-16 to 11-18 were bought within days of an earnings
+    report. Cached on disk for EARNINGS_TTL_DAYS; a failed lookup falls back to the
+    stale cached value, then None (unknown, never a guessed date)."""
+    ticker = ticker.upper()
+    if ticker not in _EARNINGS_CACHE:
+        present, value, fresh = _cached("earnings", ticker, EARNINGS_TTL_DAYS)
+        if present and fresh:
+            _EARNINGS_CACHE[ticker] = value
+        else:
+            try:
+                global _last_yahoo_call
+                wait = YAHOO_MIN_INTERVAL_S - (time.monotonic() - _last_yahoo_call)
+                if wait > 0:
+                    time.sleep(wait)
+                _last_yahoo_call = time.monotonic()
+                frame = yf.Ticker(ticker).get_earnings_dates(limit=12)
+                if frame is None or len(frame) == 0:
+                    raise RuntimeError(f"Yahoo returned no earnings dates for {ticker}")
+                dates = sorted({ts.tz_convert("America/New_York").strftime("%Y-%m-%d") if ts.tzinfo
+                                else ts.strftime("%Y-%m-%d") for ts in frame.index})
+                _EARNINGS_CACHE[ticker] = dates
+                _store("earnings", ticker, dates)
+            except Exception:
+                _EARNINGS_CACHE[ticker] = value if present else None
+    return _EARNINGS_CACHE[ticker]

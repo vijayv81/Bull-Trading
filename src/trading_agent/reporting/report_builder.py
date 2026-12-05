@@ -123,7 +123,9 @@ def _approvals_summary(decisions: list[dict]) -> dict[str, int]:
         "approved": sum(1 for d in decisions if d.get("decision") == "approve"),
         "rejected": sum(1 for d in decisions if d.get("decision") == "reject"),
         "auto": sum(1 for d in decisions if (d.get("terms") or {}).get("source") == "auto"),
-        "human": sum(1 for d in decisions if (d.get("terms") or {}).get("source") not in ("auto", "core")),
+        "human": sum(
+            1 for d in decisions if (d.get("terms") or {}).get("source") not in ("auto", "core", "allocation")
+        ),
     }
 
 
@@ -588,7 +590,18 @@ def build_daily_summary(day: str | None = None) -> dict:
         "balances": window_balances(day, day),
         # Net result of every SELL that filled that day (Alpaca fills, average cost).
         "sell_results": window_sell_results(day, day, trades),
+        # Every configured account (main, experiment) side by side with SPY.
+        "account_comparison": _account_comparison(day),
     }
+
+
+def _account_comparison(day: str) -> dict | None:
+    try:
+        from trading_agent.reporting.comparison import account_comparison
+
+        return account_comparison(day)
+    except Exception as exc:  # noqa: BLE001 - the summary must still build without it
+        return {"since": None, "rows": [], "error": str(exc)[:200]}
 
 
 # --- Weekly learning review (per user instruction 2026-10-02) ---------------

@@ -1,6 +1,8 @@
 """Alpaca paper-trading client: market data, account/positions, order submission.
 
-Credentials come from APCA_API_KEY_ID / APCA_API_SECRET_KEY via config.require_env
+Credentials come from the env vars named in agent_config.yaml -> credentials
+(APCA_API_KEY_ID / APCA_API_SECRET_KEY for the main account; a profile's
+config/profiles/<name>/agent_config.yaml names its own) via config.require_env
 — never from a file. Trading is hard-locked to Alpaca's paper endpoint: see
 trading_client() and risk_limits.yaml -> operational.allow_live_trading (plan §9,
 API-key-scope guardrail).
@@ -16,22 +18,24 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from alpaca.data.historical import StockHistoricalDataClient
+from alpaca.data.enums import Adjustment
 from alpaca.data.requests import StockBarsRequest, StockLatestQuoteRequest
 from alpaca.data.timeframe import TimeFrame
 from alpaca.trading.client import TradingClient
 from alpaca.trading.enums import OrderSide, TimeInForce
-from alpaca.trading.requests import LimitOrderRequest, MarketOrderRequest
+from alpaca.trading.requests import LimitOrderRequest, MarketOrderRequest, StopOrderRequest
 
-from trading_agent.config import load_risk_limits, require_env
+from trading_agent.config import PROFILE, alpaca_credential_env_vars, load_risk_limits, require_env
 from trading_agent.guardrails import is_option_symbol
 
 
-def _credentials() -> tuple[str, str]:
-    return require_env("APCA_API_KEY_ID"), require_env("APCA_API_SECRET_KEY")
+def _credentials(profile: str = PROFILE) -> tuple[str, str]:
+    key_var, secret_var = alpaca_credential_env_vars(profile)
+    return require_env(key_var), require_env(secret_var)
 
 
-def trading_client() -> TradingClient:
-    risk = load_risk_limits().get("operational", {})
+def trading_client(profile: str = PROFILE) -> TradingClient:
+    risk = load_risk_limits(profile).get("operational", {})
     if risk.get("allow_live_trading"):
         raise RuntimeError(
             "allow_live_trading is set in config/risk_limits.yaml — refusing to "
@@ -39,7 +43,7 @@ def trading_client() -> TradingClient:
             "a deliberate, reviewed code change (not a config flip) before this "
             "project ever talks to a live trading endpoint."
         )
-    key_id, secret_key = _credentials()
+    key_id, secret_key = _credentials(profile)
     return TradingClient(api_key=key_id, secret_key=secret_key, paper=True)
 
 
@@ -48,8 +52,14 @@ def data_client() -> StockHistoricalDataClient:
     return StockHistoricalDataClient(api_key=key_id, secret_key=secret_key)
 
 
-def get_account() -> dict[str, Any]:
-    return trading_client().get_account().model_dump(mode="json")
+def _client_for(profile: str) -> TradingClient:
+    """This process's own account by default; another profile's when asked (the
+    daily summary compares the accounts side by side, read-only)."""
+    return trading_client() if profile == PROFILE else trading_client(profile)
+
+
+def get_account(profile: str = PROFILE) -> dict[str, Any]:
+    return _client_for(profile).get_account().model_dump(mode="json")
 
 
 def get_positions() -> list[dict[str, Any]]:
@@ -85,7 +95,7 @@ def get_filled_orders(since: datetime | None = None) -> list[dict[str, Any]]:
     return sorted(filled, key=lambda o: (o["filled_at"], o["id"]))
 
 
-def get_equity_by_close() -> dict[str, float]:
+def get_equity_by_close(profile: str = PROFILE) -> dict[str, float]:
     """Account equity at the close of each past trading day, keyed by that
     session's ET date (YYYY-MM-DD). Alpaca stamps each daily point 00:00 UTC,
     which is 8pm ET the evening BEFORE the stamped date — so the point stamped
@@ -98,7 +108,7 @@ def get_equity_by_close() -> dict[str, float]:
 
     from alpaca.trading.requests import GetPortfolioHistoryRequest
 
-    history = trading_client().get_portfolio_history(GetPortfolioHistoryRequest(period="1A", timeframe="1D"))
+    history = _client_for(profile).get_portfolio_history(GetPortfolioHistoryRequest(period="1A", timeframe="1D"))
     et = ZoneInfo("America/New_York")
     return {
         datetime.fromtimestamp(ts, tz=timezone.utc).astimezone(et).strftime("%Y-%m-%d"): float(equity)
@@ -169,7 +179,16 @@ def get_live_price(ticker: str, max_age_minutes: float = MAX_TRADE_AGE_MINUTES) 
     return (mid, "live_mid") if mid else (None, None)
 
 
-def get_recent_bars(ticker: str, lookback_days: int = 120) -> list[dict[str, Any]]:
+# Split- and dividend-adjusted by default. Raw bars turned the 4-for-1 splits of
+# QUAL and MTUM on 2026-11-05 into a -76% "crash" that the technical score, the
+# 52-week trend, the timing check and the entry-quality range all read as real.
+# The latest bar is never rescaled, so the last close is still today's price.
+BAR_ADJUSTMENT = Adjustment.ALL
+
+
+def get_recent_bars(
+    ticker: str, lookback_days: int = 120, adjustment: Adjustment = BAR_ADJUSTMENT
+) -> list[dict[str, Any]]:
     # 120 calendar days ~= 85 trading days after weekends/holidays — comfortably
     # above scoring.recommendation_engine.MIN_BARS_FOR_TECHNICAL (50). A lower
     # default (60 calendar days ~= 40 trading days) was silently starving every
@@ -179,6 +198,7 @@ def get_recent_bars(ticker: str, lookback_days: int = 120) -> list[dict[str, Any
         symbol_or_symbols=ticker,
         timeframe=TimeFrame.Day,
         start=datetime.now(timezone.utc) - timedelta(days=lookback_days),
+        adjustment=adjustment,
     )
     bars = data_client().get_stock_bars(request)
     symbol_bars = bars[ticker] if ticker in bars.data else []
@@ -194,6 +214,7 @@ def get_recent_bars_multi(symbols: list[str], lookback_days: int = 120) -> dict[
         symbol_or_symbols=sorted(set(symbols)),
         timeframe=TimeFrame.Day,
         start=datetime.now(timezone.utc) - timedelta(days=lookback_days),
+        adjustment=BAR_ADJUSTMENT,
     )
     bars = data_client().get_stock_bars(request)
     return {sym: [bar.model_dump(mode="json") for bar in bars[sym]] for sym in bars.data}
@@ -216,7 +237,9 @@ def get_closing_price(symbol: str, day: str) -> float | None:
     today_et = datetime.now(ZoneInfo("America/New_York")).date()
     lookback = max((today_et - datetime.strptime(day, "%Y-%m-%d").date()).days, 0) + 7
     try:
-        bars = get_recent_bars(symbol, lookback_days=lookback)
+        # Raw, not adjusted: callers compare it with a price recorded on the day
+        # (a recommendation's reference price, an order's fill).
+        bars = get_recent_bars(symbol, lookback_days=lookback, adjustment=Adjustment.RAW)
     except Exception:  # noqa: BLE001 - a missing bar must degrade to None, never raise
         return None
     try:
@@ -357,5 +380,65 @@ def submit_limit_order(ticker: str, side: str, qty: float, limit_price: float) -
         side=order_side,
         limit_price=limit_price,
         time_in_force=TimeInForce.DAY,
+    )
+    return trading_client().submit_order(request).model_dump(mode="json")
+
+
+def get_trading_session(day: str) -> tuple[datetime, datetime] | None:
+    """(open, close) of the regular session on ET date `day` as aware datetimes,
+    or None when the market is closed that day (weekend or holiday). Raises when
+    the calendar can't be read: callers decide what an unknown calendar means."""
+    from datetime import date
+    from zoneinfo import ZoneInfo
+
+    from alpaca.trading.requests import GetCalendarRequest
+
+    when = date.fromisoformat(day)
+    sessions = trading_client().get_calendar(GetCalendarRequest(start=when, end=when))
+    et = ZoneInfo("America/New_York")
+    for session in sessions:
+        if str(session.date) == day:
+            def _aware(value: datetime) -> datetime:
+                return value.replace(tzinfo=et) if value.tzinfo is None else value
+            return _aware(session.open), _aware(session.close)
+    return None
+
+
+def get_open_orders(symbol: str | None = None) -> list[dict[str, Any]]:
+    """Every open (not yet filled, cancelled or expired) order, optionally for one symbol."""
+    from alpaca.trading.enums import QueryOrderStatus
+    from alpaca.trading.requests import GetOrdersRequest
+
+    request = GetOrdersRequest(status=QueryOrderStatus.OPEN, limit=500,
+                               symbols=[symbol.upper()] if symbol else None)
+    return [o.model_dump(mode="json") for o in trading_client().get_orders(request)]
+
+
+def get_order(order_id: str) -> dict[str, Any]:
+    return trading_client().get_order_by_id(order_id).model_dump(mode="json")
+
+
+def cancel_order(order_id: str) -> None:
+    trading_client().cancel_order_by_id(order_id)
+
+
+def submit_stop_order(ticker: str, qty: float, stop_price: float) -> dict[str, Any]:
+    """A GTC stop SELL that rests at Alpaca: it fires at the broker when the price
+    trades through `stop_price`, without waiting for the next checkpoint. SELL
+    only, and only execute/protective_stops.py calls it, sized to what is held
+    (it can never open a short). Same options ban as the other submit_* calls."""
+    if is_option_symbol(ticker):
+        raise ValueError(
+            f"Refusing to submit an order for options contract {ticker} — "
+            "this project never trades options."
+        )
+    if not stop_price or stop_price <= 0 or not qty or qty <= 0:
+        raise ValueError(f"Refusing a stop order for {ticker}: qty {qty}, stop {stop_price}.")
+    request = StopOrderRequest(
+        symbol=ticker,
+        qty=qty,
+        side=OrderSide.SELL,
+        stop_price=round(stop_price, 2),
+        time_in_force=TimeInForce.GTC,
     )
     return trading_client().submit_order(request).model_dump(mode="json")
