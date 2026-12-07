@@ -1643,3 +1643,30 @@ def notify_pending_reminder() -> None:
             send_sms(f"Bull-Trading: {' / '.join(sms_bits)} — no decision recorded"[:300])
         except Exception as exc:  # noqa: BLE001
             print(f"NOTIFY (pending reminder sms) failed: {exc}")
+
+
+def notify_validation_scorecard(card: dict[str, Any], report_path: Path) -> None:
+    """The weekly go-live scorecard (reporting/validation.py): the verdict and the
+    clean-day count lead, then every check. Same channels and failure handling as
+    notify_weekly_report()."""
+    channels = notification_channels()
+    if not channels & {"email", "sms"}:
+        return
+    full_text = report_path.read_text()
+    subject = f"[Bull-Trading] Go-live scorecard — {card['as_of']}: {card['verdict']}"
+    if "email" in channels:
+        try:
+            from trading_agent.notify import html as h
+            from trading_agent.notify.senders import send_email
+
+            send_email(subject, full_text, h.wrap("Go-live scorecard", card["as_of"], _markdown_to_html(full_text)))
+        except Exception as exc:  # noqa: BLE001 - a broken channel must not halt the routine
+            print(f"NOTIFY (validation scorecard email) failed: {exc}")
+    if "sms" in channels:
+        try:
+            from trading_agent.notify.senders import send_sms
+
+            send_sms(f"Bull-Trading go-live scorecard {card['as_of']}: {card['verdict']}, "
+                     f"{card['clean_streak']}/{card['clean_needed']} clean days"[:300])
+        except Exception as exc:  # noqa: BLE001
+            print(f"NOTIFY (validation scorecard sms) failed: {exc}")

@@ -442,3 +442,55 @@ def submit_stop_order(ticker: str, qty: float, stop_price: float) -> dict[str, A
         time_in_force=TimeInForce.GTC,
     )
     return trading_client().submit_order(request).model_dump(mode="json")
+
+
+def get_positions_for(profile: str) -> list[dict[str, Any]]:
+    """Another account's positions (the validation scorecard reads both)."""
+    return [p.model_dump(mode="json") for p in _client_for(profile).get_all_positions()]
+
+
+def get_open_orders_for(profile: str) -> list[dict[str, Any]]:
+    from alpaca.trading.enums import QueryOrderStatus
+    from alpaca.trading.requests import GetOrdersRequest
+
+    request = GetOrdersRequest(status=QueryOrderStatus.OPEN, limit=500)
+    return [o.model_dump(mode="json") for o in _client_for(profile).get_orders(request)]
+
+
+def get_orders_since(profile: str, since: datetime) -> list[dict[str, Any]]:
+    """Every order an account placed since `since`, any status (filled, expired,
+    cancelled, open), oldest first. Read-only."""
+    from alpaca.common.enums import Sort
+    from alpaca.trading.enums import QueryOrderStatus
+    from alpaca.trading.requests import GetOrdersRequest
+
+    client = _client_for(profile)
+    after, seen, out = since, set(), []
+    while True:
+        page = client.get_orders(GetOrdersRequest(status=QueryOrderStatus.ALL, limit=500,
+                                                  direction=Sort.ASC, after=after))
+        fresh = [o for o in page if str(o.id) not in seen]
+        for order in fresh:
+            seen.add(str(order.id))
+            out.append(order.model_dump(mode="json"))
+        if len(page) < 500 or not fresh:
+            break
+        after = page[-1].submitted_at
+    return out
+
+
+def get_trading_sessions(start: str, end: str) -> dict[str, tuple[datetime, datetime]]:
+    """{ET date: (open, close)} for every session from `start` to `end` inclusive."""
+    from datetime import date
+    from zoneinfo import ZoneInfo
+
+    from alpaca.trading.requests import GetCalendarRequest
+
+    et = ZoneInfo("America/New_York")
+    sessions = trading_client().get_calendar(
+        GetCalendarRequest(start=date.fromisoformat(start), end=date.fromisoformat(end)))
+
+    def aware(value: datetime) -> datetime:
+        return value.replace(tzinfo=et) if value.tzinfo is None else value
+
+    return {str(s.date): (aware(s.open), aware(s.close)) for s in sessions}

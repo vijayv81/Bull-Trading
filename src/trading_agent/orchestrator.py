@@ -56,6 +56,7 @@ from trading_agent.notify.approval_gateway import (
     save_recommendation,
 )
 from trading_agent.research.perplexity_client import perplexity_enabled, research_ticker
+from trading_agent.run_log import record_run
 from trading_agent.scoring.recommendation_engine import (
     MIN_BARS_FOR_TECHNICAL,
     TREND_FETCH_CALENDAR_DAYS,
@@ -356,6 +357,8 @@ def _score_tickers(
 
 
 def run_checkpoint(checkpoint: str, extra_tickers: list[str] | None = None) -> list[dict[str, Any]]:
+    """Run one checkpoint and record that it ran (run_log.record_run), whatever
+    happened: the validation scorecard counts these to find a missed run."""
     if checkpoint not in VALID_CHECKPOINTS:
         raise ValueError(f"Unknown checkpoint {checkpoint!r} — expected one of {VALID_CHECKPOINTS}")
 
@@ -364,8 +367,25 @@ def run_checkpoint(checkpoint: str, extra_tickers: list[str] | None = None) -> l
     closed = market_session_reason(checkpoint)
     if closed:
         print(f"SKIPPED: {closed}")
+        record_run(checkpoint, "skipped", reason=closed)
         return []
 
+    summary: dict[str, Any] = {}
+    try:
+        results = _run_open_checkpoint(checkpoint, extra_tickers, summary)
+    except RoutineHalted as exc:
+        record_run(checkpoint, "halted", reason=str(exc))
+        raise
+    except Exception as exc:
+        record_run(checkpoint, "error", reason=str(exc)[:300])
+        raise
+    record_run(checkpoint, "ran", **summary)
+    return results
+
+
+def _run_open_checkpoint(
+    checkpoint: str, extra_tickers: list[str] | None, summary: dict[str, Any]
+) -> list[dict[str, Any]]:
     # Halt before spending any research budget: past the daily loss cap there is
     # nothing this checkpoint should be proposing.
     halt = daily_loss_reason()
@@ -545,5 +565,11 @@ def run_checkpoint(checkpoint: str, extra_tickers: list[str] | None = None) -> l
         auto_results=auto_results,
         failed_tickers=failed_tickers,
         data_quality_alert=" | ".join(data_quality_alerts) or None,
+    )
+    summary.update(
+        recommendations=len(results),
+        failed_tickers=len(failed_tickers),
+        exits_only=exits_only,
+        orders=dict(Counter(str(r.get("status")) for r in auto_results)),
     )
     return results
