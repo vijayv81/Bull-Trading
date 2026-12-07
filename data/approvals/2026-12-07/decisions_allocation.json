@@ -1,0 +1,112 @@
+[
+  {
+    "ticker": "ABBV",
+    "checkpoint": "allocation",
+    "decision": "approve",
+    "terms": {
+      "qty": 12.0,
+      "source": "allocation"
+    },
+    "timestamp": "2026-12-07T20:46:18.747749+00:00"
+  },
+  {
+    "ticker": "COST",
+    "checkpoint": "allocation",
+    "decision": "approve",
+    "terms": {
+      "qty": 3.0,
+      "source": "allocation"
+    },
+    "timestamp": "2026-12-07T20:46:20.603402+00:00"
+  },
+  {
+    "ticker": "KO",
+    "checkpoint": "allocation",
+    "decision": "approve",
+    "terms": {
+      "qty": 16.0,
+      "source": "allocation"
+    },
+    "timestamp": "2026-12-07T20:46:22.529317+00:00"
+  },
+  {
+    "ticker": "MA",
+    "checkpoint": "allocation",
+    "decision": "approve",
+    "terms": {
+      "qty": 5.0,
+      "source": "allocation"
+    },
+    "timestamp": "2026-12-07T20:46:24.448635+00:00"
+  },
+  {
+    "ticker": "MCD",
+    "checkpoint": "allocation",
+    "decision": "approve",
+    "terms": {
+      "qty": 3.0,
+      "source": "allocation"
+    },
+    "timestamp": "2026-12-07T20:46:26.559602+00:00"
+  },
+  {
+    "ticker": "MGLD",
+    "checkpoint": "allocation",
+    "decision": "approve",
+    "terms": {
+      "qty": 979.0,
+      "source": "allocation"
+    },
+    "timestamp": "2026-12-07T20:46:28.832097+00:00"
+  },
+  {
+    "ticker": "PG",
+    "checkpoint": "allocation",
+    "decision": "approve",
+    "terms": {
+      "qty": 21.0,
+      "source": "allocation"
+    },
+    "timestamp": "2026-12-07T20:46:30.937386+00:00"
+  },
+  {
+    "ticker": "V",
+    "checkpoint": "allocation",
+    "decision": "approve",
+    "terms": {
+      "qty": 8.0,
+      "source": "allocation"
+    },
+    "timestamp": "2026-12-07T20:46:32.620580+00:00"
+  },
+  {
+    "ticker": "WMT",
+    "checkpoint": "allocation",
+    "decision": "approve",
+    "terms": {
+      "qty": 27.0,
+      "source": "allocation"
+    },
+    "timestamp": "2026-12-07T20:46:34.375637+00:00"
+  },
+  {
+    "ticker": "SPY",
+    "checkpoint": "allocation",
+    "decision": "approve",
+    "terms": {
+      "qty": 46,
+      "source": "allocation"
+    },
+    "timestamp": "2026-12-07T20:47:08.265639+00:00"
+  },
+  {
+    "ticker": "MTUM",
+    "checkpoint": "allocation",
+    "decision": "approve",
+    "terms": {
+      "qty": 217,
+      "source": "allocation"
+    },
+    "timestamp": "2026-12-07T20:47:14.131665+00:00"
+  }
+]
