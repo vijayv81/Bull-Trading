@@ -594,16 +594,16 @@
    }
   },
   "KO": {
-   "at": "2026-11-30T14:42:12.596462+00:00",
+   "at": "2026-12-07T17:35:49.255001+00:00",
    "value": {
     "debtToEquity": 107.449,
-    "forwardPE": 27.34291,
-    "marketCap": 415649824768,
+    "forwardPE": 27.265087,
+    "marketCap": 414466801664,
     "profitMargins": 0.28654,
     "returnOnEquity": 0.40592998,
     "revenueGrowth": 0.074,
     "totalRevenue": 51053998080,
-    "trailingPE": 28.501474
+    "trailingPE": 28.420353
    }
   },
   "LIN": {
