@@ -321,16 +321,16 @@
    }
   },
   "COST": {
-   "at": "2026-11-30T13:47:06.512726+00:00",
+   "at": "2026-12-07T14:41:22.354638+00:00",
    "value": {
-    "debtToEquity": null,
-    "forwardPE": null,
-    "marketCap": null,
-    "profitMargins": null,
-    "returnOnEquity": null,
-    "revenueGrowth": null,
-    "totalRevenue": null,
-    "trailingPE": null
+    "debtToEquity": 28.436,
+    "forwardPE": 44.445797,
+    "marketCap": 493515341824,
+    "profitMargins": 0.03043,
+    "returnOnEquity": 0.28402,
+    "revenueGrowth": 0.111,
+    "totalRevenue": 303154003968,
+    "trailingPE": 53.646675
    }
   },
   "CROX": {
