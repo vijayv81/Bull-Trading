@@ -291,3 +291,13 @@ def test_each_send_is_logged_success_or_failure(tmp_path, monkeypatch):
     log = json.loads(next(tmp_path.rglob("sent.json")).read_text())
     assert [(e["subject"], e["ok"]) for e in log] == [("Daily summary", True), ("Digest", False)]
     assert "body" not in json.dumps(log)  # never the message itself
+
+
+def test_days_before_a_log_existed_are_not_failures(data):
+    sessions = {d: FULL(d) for d in ("2026-12-07", "2026-12-08", "2026-12-09")}
+    days = list(sessions)
+    assert v.check_runs("main", days, sessions, ["pre_close"], NOW)["status"] == v.NA
+    data("main", "runs", "2026-12-08", "checkpoint_pre_close.json", payload=[{"status": "ran"}])
+    data("main", "runs", "2026-12-09", "checkpoint_pre_close.json", payload=[{"status": "ran"}])
+    check = v.check_runs("main", days, sessions, ["pre_close"], NOW)
+    assert check["status"] == v.PASS and "since 2026-12-08" in check["detail"]  # 12-07 predates the log

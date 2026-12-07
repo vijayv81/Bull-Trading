@@ -60,6 +60,14 @@ def _load(path: Path) -> list[dict[str, Any]]:
         return []
 
 
+def _logged_from(profile: str, folder: str) -> str | None:
+    """The first day a log has entries: it started with the scorecard, so a day
+    before it is "not logged yet", never a missed run or a missed email."""
+    root = _data_dir(profile) / folder
+    days = sorted(p.name for p in root.iterdir() if p.is_dir()) if root.exists() else []
+    return days[0] if days else None
+
+
 def _weekdays(start: str, end: str) -> list[str]:
     d, last, out = date.fromisoformat(start), date.fromisoformat(end), []
     while d <= last:
@@ -85,6 +93,10 @@ def _due(day: str, hm: tuple[int, int], now: datetime) -> bool:
 def check_runs(profile: str, days: list[str], sessions: dict[str, tuple[datetime, datetime]],
                required: list[str], now: datetime) -> dict[str, Any]:
     missing, wrong, bad = [], [], set()
+    since = _logged_from(profile, "runs")
+    if since is None:
+        return _check("Scheduled runs", NA, "no run recorded yet (the run log starts with the scorecard)")
+    days = [d for d in days if d >= since]
     for day in days:
         session = sessions.get(day)
         for checkpoint in required:
@@ -107,8 +119,9 @@ def check_runs(profile: str, days: list[str], sessions: dict[str, tuple[datetime
     items = missing + wrong
     checked = sum(1 for d in days if d in sessions)
     if items:
-        return _check("Scheduled runs", FAIL, f"{len(items)} problem(s) across {checked} trading day(s)", items, bad)
-    return _check("Scheduled runs", PASS, f"every required run recorded on {checked} trading day(s); "
+        return _check("Scheduled runs", FAIL, f"{len(items)} problem(s) across {checked} trading day(s) since "
+                      f"{since}", items, bad)
+    return _check("Scheduled runs", PASS, f"every required run recorded on {checked} trading day(s) since {since}; "
                   "closed sessions skipped")
 
 
@@ -273,7 +286,10 @@ def check_notifications(profile: str, days: list[str], sessions: dict[str, Any],
     if not (load_agent_config(profile).get("notifications") or {}).get("daily_summary_enabled", True):
         return _check("Emails delivered", NA, "this account sends no daily summary of its own")
     missing, failed, bad = [], [], set()
-    for day in days:
+    since = _logged_from(profile, "notifications")
+    if since is None:
+        return _check("Emails delivered", NA, "nothing sent yet (the send log starts with the scorecard)")
+    for day in [d for d in days if d >= since]:
         sent = _load(_data_dir(profile) / "notifications" / day / "sent.json")
         failed += [f"{day} {s.get('channel')} '{s.get('subject')}': {s.get('error')}" for s in sent if not s.get("ok")]
         if any(not s.get("ok") for s in sent):
