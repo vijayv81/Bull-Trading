@@ -16,7 +16,12 @@ from typing import Any
 
 import requests
 
-from trading_agent.config import require_env
+from trading_agent.config import DATA_DIR, require_env
+from trading_agent.utils import append_json, day_dir
+
+# One line per send attempt, so the validation scorecard can check that the
+# daily summary actually went out (reporting/validation.py). Never the body.
+NOTIFICATIONS_DIR = DATA_DIR / "notifications"
 
 RESEND_URL = "https://api.resend.com/emails"
 # Resend's no-setup sandbox sender — works without verifying a domain, so
@@ -41,6 +46,27 @@ def _send_via_resend(to_addr: str, subject: str, text: str, html: str | None = N
     response.raise_for_status()
 
 
+def _log_send(channel: str, subject: str, ok: bool, error: str | None = None) -> None:
+    try:
+        from datetime import datetime, timezone
+
+        append_json(day_dir(NOTIFICATIONS_DIR) / "sent.json", {
+            "at": datetime.now(timezone.utc).isoformat(), "channel": channel,
+            "subject": subject[:200], "ok": ok, "error": (error or "")[:300] or None,
+        })
+    except Exception as exc:  # noqa: BLE001 - logging must never break a send
+        print(f"Could not log the {channel} send: {exc}")
+
+
+def _send_logged(channel: str, to_addr: str, subject: str, text: str, html: str | None = None) -> None:
+    try:
+        _send_via_resend(to_addr, subject, text, html)
+    except Exception as exc:
+        _log_send(channel, subject, False, str(exc))
+        raise
+    _log_send(channel, subject, True)
+
+
 def _profile_label(text: str) -> str:
     """Every message from a second account (TRADING_PROFILE) is prefixed with it,
     so its emails are never mistaken for the main account's."""
@@ -59,7 +85,7 @@ def send_email(subject: str, body: str, html_body: str | None = None) -> bool:
     to_addr = os.environ.get("NOTIFY_EMAIL_ADDRESS")
     if not to_addr:
         return False
-    _send_via_resend(to_addr, _profile_label(subject), body, html_body)
+    _send_logged("email", to_addr, _profile_label(subject), body, html_body)
     return True
 
 
@@ -72,5 +98,5 @@ def send_sms(body: str) -> bool:
     to_addr = os.environ.get("SMS_GATEWAY_ADDRESS")
     if not to_addr:
         return False
-    _send_via_resend(to_addr, subject="Bull-Trading", text=_profile_label(body))
+    _send_logged("sms", to_addr, "Bull-Trading", _profile_label(body))
     return True

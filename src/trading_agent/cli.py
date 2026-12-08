@@ -14,6 +14,7 @@ Command groups map onto the plan's modules:
   propose-weights           -> scoring/recommendation_engine.py (never auto-applies)
   optimizations             -> optimizations.py (applies a clicked option, within fixed bounds)
   allocation                -> execute/allocation.py, execute/protective_stops.py (core + satellite)
+  validation                -> reporting/validation.py (weekly go-live scorecard)
   notify-test / cron-status -> notify/senders.py, scheduling.py
   chat                      -> agents/orchestrator.py (interactive Claude Agent SDK research)
 """
@@ -395,6 +396,22 @@ def cmd_notify_test(args: argparse.Namespace) -> None:
         print("sms: not in notifications.channel, skipped")
 
 
+def cmd_validation(args: argparse.Namespace) -> None:
+    from trading_agent.reporting.validation import build_scorecard, write_scorecard
+
+    card = build_scorecard(args.as_of)
+    path = write_scorecard(card)
+    print(f"{card['verdict']}: {card['clean_streak']}/{card['clean_needed']} clean trading days, "
+          f"review {card['review_date']}. Wrote {path}")
+    for account in card["accounts"]:
+        for check in account["checks"]:
+            print(f"  [{account['profile']}] {check['name']}: {check['status']} — {check['detail']}")
+    if not args.no_send:
+        from trading_agent.notify.approval_gateway import notify_validation_scorecard
+
+        notify_validation_scorecard(card, path)
+
+
 def cmd_allocation_status(args: argparse.Namespace) -> None:
     from trading_agent.execute.allocation import status
 
@@ -614,6 +631,13 @@ def build_parser() -> argparse.ArgumentParser:
                 help="Required for an option that loosens a guardrail (the ticket page's checkbox).",
             )
         decide.set_defaults(func=cmd_optimizations_decide, decision=decision, acknowledge_loosening=False)
+
+    validation = sub.add_parser(
+        "validation", help="Weekly go-live scorecard: every account checked against agent_config.yaml -> validation."
+    )
+    validation.add_argument("--as-of", help="YYYY-MM-DD (ET), defaults to today.")
+    validation.add_argument("--no-send", action="store_true", help="Write the report without emailing it.")
+    validation.set_defaults(func=cmd_validation)
 
     allocation = sub.add_parser("allocation", help="The core + satellite target allocation (execute/allocation.py).")
     allocation_sub = allocation.add_subparsers(dest="allocation_command", required=True)

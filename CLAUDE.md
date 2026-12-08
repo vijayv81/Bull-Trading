@@ -751,6 +751,35 @@ rests on a keyword lexicon whose sentiment was right 35% of the time; the accoun
 now takes ~100% of SPY's down days, so the 2% halt will trip on a large index drop;
 paper trading only.
 
+## Go-live validation (late January 2027)
+
+Per user instruction 2026-12-06 ("something sooner to start in late Jan"). Seven
+weeks can't show which strategy earns more (a true +2.2%/yr edge looks negative
+over 33 trading days about 36% of the time), so the choice rests on the ten-year
+evidence and the go-live rule was fixed before any result,
+`agent_config.yaml -> validation`: on 2027-01-22 go live with the main account's
+80% SPY / 20% MTUM if every check passes and the last 20 trading days were clean;
+fallback 100% SPY; the agent-picks account is not a candidate before 2027-12-07.
+
+- `reporting/validation.py` / `trading-agent validation` builds the weekly
+  scorecard for every account: scheduled runs, orders filled, fill price vs the
+  quote midpoint (10 bps), unexpected orders, allocation errors, holdings vs the
+  recipe, broker-side stops, emails delivered, and the main account's tracking
+  error against 0.8 SPY + 0.2 MTUM (1%/yr). Returns are shown with a 90% interval
+  and never decide. `routines/validation_scorecard.md` has the full table. It
+  replaced the weekly learning review on the Saturday trigger.
+- **Run log** (`run_log.record_run()`): every `run_checkpoint()` records
+  `ran|skipped|halted|error` in `data/runs/<day>/checkpoint_<name>.json`, so a
+  missed run is visible; a quiet allocation run otherwise leaves no file at all.
+- **Send log** (`senders._send_logged()`): every email/SMS attempt, success or
+  failure, goes to `data/notifications/<day>/sent.json` (channel, subject, error;
+  never the body).
+- Both logs are committed with the checkpoint and post_close snapshots.
+- Once the first 80/20 rebalance is verified, the main account's pre_open,
+  market_open and midday checkpoints have nothing left to do and are turned off
+  (their scheduled tasks disabled, not deleted); `pre_close` and `post_close`
+  remain. Re-enabling them is all a revert to `satellite.mode: signals` needs.
+
 ## Fundamentals, blank-check units and warrants (scoring/fundamentals.py, instruments.py)
 
 Per user instruction 2026-10-10 ("fundamental and hit rate ... should be

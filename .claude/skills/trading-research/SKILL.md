@@ -181,7 +181,7 @@ the repo — the session's local checkout is reclaimed once the run ends, and
 the `post_close` wrap-up starts from a fresh clone of `main`, so it only sees
 what each checkpoint merged — it can't pick up an earlier checkpoint's files
 from a different, already-gone container. So, after
-reporting is otherwise ready: `git add data/recommendations/ data/approvals/ data/reference/
+reporting is otherwise ready: `git add data/recommendations/ data/approvals/ data/reference/ data/runs/ data/notifications/
 data/trades/`, check `git status` before committing (same reasoning as
 `trading-report`'s snapshot commit — notice anything unexpected before it's
 staged), commit with a plain factual message (e.g. "pre_open 2026-09-25: 6

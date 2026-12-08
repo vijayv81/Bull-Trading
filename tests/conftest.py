@@ -22,7 +22,7 @@ def _no_external_side_effects(monkeypatch, tmp_path, request):
     from trading_agent.notify import approval_gateway, senders
     from trading_agent.reporting import report_builder
     from trading_agent.scoring import recommendation_engine
-    from trading_agent import guardrails, journal, optimizations
+    from trading_agent import guardrails, journal, optimizations, run_log
 
     sent = []
     if request.module.__name__.split(".")[-1] != "test_senders":
@@ -80,6 +80,8 @@ def _no_external_side_effects(monkeypatch, tmp_path, request):
         (recommendation_engine, ("PERFORMANCE_DIR",)),
         (journal, ("JOURNAL_DIR", "PERFORMANCE_DIR", "RECOMMENDATIONS_DIR")),
         (optimizations, ("OPTIMIZATIONS_DIR",)),
+        (run_log, ("RUNS_DIR",)),
+        (senders, ("NOTIFICATIONS_DIR",)),
     ):
         for name in names:
             if hasattr(module, name):

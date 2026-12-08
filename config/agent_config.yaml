@@ -148,6 +148,33 @@ notifications:
 
 # Reporting parameters — distinct from scoring/risk config above, these only
 # shape what a report looks back over, never a trading decision itself.
+# Go-live validation (reporting/validation.py, `trading-agent validation`), per
+# user instruction 2026-12-06: a live account in late January. Fixed BEFORE any
+# result came in, so seven weeks of noisy returns can't steer the choice (a true
+# +2.2%/yr edge still looks negative over 33 trading days ~36% of the time).
+# The weekly scorecard checks every rule below; returns are reported, never a gate.
+validation:
+  start: "2026-12-07" # the first day of the 80/20 allocation
+  review_date: "2027-01-22" # go / no-go
+  live_candidate: main # 80% SPY / 20% MTUM
+  fallback: "100% SPY" # if the candidate fails a check that can't be fixed in time
+  # The agent-picks account is not a live candidate before 12 months of its own
+  # record: its backtest is hindsight-inflated and it has no live history.
+  experiment_eligible_from: "2027-12-07"
+  # Go needs every check passing at the review AND this many consecutive clean
+  # trading days just before it (a fixed early glitch doesn't sink the review).
+  min_consecutive_clean_days: 20
+  # Checkpoints each account must record a run for, every trading day
+  # (run_log.record_run). A holiday or an early close must show "skipped".
+  required_checkpoints:
+    main: [pre_close]
+    experiment: [pre_close]
+  max_avg_slippage_bps: 10 # fill vs the quote midpoint at submission, average over filled orders
+  max_cash_pct: 5 # after the allocation is built
+  # Account vs its own recipe (main: 0.8 SPY + 0.2 MTUM, daily, from the day
+  # after the first rebalance). Annualized; needs at least 5 days to judge.
+  max_tracking_error_pct: 1.0
+
 reporting:
   # The daily summary compares every configured account (main, and each
   # config/profiles/<name>/) with SPY, today and since the close before this date:

@@ -1,5 +1,10 @@
 # Routine: weekly learning review (Saturdays)
 
+> **Replaced on the Saturday schedule since 2026-12-06** by the go-live validation
+> scorecard (`routines/validation_scorecard.md`). With the main account in the
+> 80/20 allocation it picks no stocks, so the stock-picking analysis below had
+> nothing left to review. `trading-agent weekly-learning-review` still works by hand.
+
 A fifth scheduled Claude Code routine, separate from the four weekday
 checkpoints in `trading_checkpoints.md` and from the Friday `pre_close`
 weekly report. Per user instruction 2026-10-02 ("set up a weekly learning
