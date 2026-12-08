@@ -267,3 +267,35 @@ def test_a_closed_market_skips_the_checkpoint(monkeypatch):
     monkeypatch.setattr(orch, "market_session_reason", lambda cp: "The market is closed today (2026-11-26)")
     monkeypatch.setattr(orch, "daily_loss_reason", lambda: pytest.fail("nothing runs on a holiday"))
     assert orch.run_checkpoint("midday") == []
+
+
+def test_buys_are_waited_on_before_the_stops_are_placed(momentum, monkeypatch):
+    waited = []
+    monkeypatch.setattr(al, "_await_fill", lambda order: waited.append(order["id"]) or "filled")
+    out = al.rebalance("pre_close")
+    buys = [r for r in out if r.get("action") == "BUY" and r["status"] == "submitted"]
+    assert len(buys) == 3 and len(waited) == 3  # SPY and both picks
+    assert all(r["fill_status"] == "filled" for r in buys)
+
+
+def test_a_lost_pick_record_falls_back_to_this_months_fills(momentum, monkeypatch):
+    from trading_agent.data import alpaca_client as ac
+
+    momentum.positions = {"SPY": 133, "A": 100, "B": 100}
+    momentum.cash = 100_000 - 133 * 600 - 200 * 100
+    monkeypatch.setattr(ac, "get_filled_orders", lambda since=None: [{"side": "buy", "symbol": "A"}])
+    monkeypatch.setattr(al, "momentum_ranking", lambda *a: pytest.fail("no re-rank: the fills show it was done"))
+    al.rebalance("pre_close")
+    assert momentum.orders == []
+    state = al._load_state()
+    assert state["month"] == "2026-12" and state["inferred_from_fills"] and sorted(state["picks"]) == ["A", "B"]
+
+
+def test_with_no_record_and_no_pick_bought_this_month_it_re_ranks(momentum, monkeypatch):
+    from trading_agent.data import alpaca_client as ac
+
+    momentum.positions = {"SPY": 133, "A": 100}
+    momentum.cash = 100_000 - 133 * 600 - 100 * 100
+    monkeypatch.setattr(ac, "get_filled_orders", lambda since=None: [{"side": "buy", "symbol": "SPY"}])
+    al.rebalance("pre_close")
+    assert ("BUY", "B") in [(o[0], o[1]) for o in momentum.orders]  # a new month's picks
