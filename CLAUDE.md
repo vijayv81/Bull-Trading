@@ -716,7 +716,8 @@ account runs the same core with `mode: momentum`, so the agent's picks are measu
 against MTUM with real fills. `config/profiles/experiment/*.yaml` is merged over the
 base config (its own keys, `auto_apply` off, `max_daily_trades: 8`); its data and
 reports live in `profiles/experiment/`; `data/reference/` (Yahoo cache) is shared.
-One routine, 15:55 ET (`routines/trading_checkpoints.md`). Its emails are prefixed
+It runs as step 2 of the main `pre_close` routine, which has the repository attached
+(a separate 15:55 routine could not push; `routines/trading_checkpoints.md`). Its emails are prefixed
 `[experiment]`, and the main daily summary lists every account against SPY, today
 and since `reporting.comparison_since` (`reporting/comparison.py`; an unreadable
 account says unavailable).
