@@ -154,6 +154,14 @@ def momentum_targets(held: dict[str, dict[str, Any]], equity: float) -> tuple[di
     month = _et_month()
     if state.get("month") == month:
         return {s: per_pick for s in picks_held}, {"rebalanced": False, "month": month}
+    # The record lives in git and can go missing (2026-12-07: the run traded but
+    # could not push). The account's own fills are the second source: a pick bought
+    # this month means this month's rebalance already happened.
+    if not state and picks_held and _picks_bought_this_month(core):
+        _save_state({"month": month, "picks": picks_held, "inferred_from_fills": True,
+                     "at": datetime.now(ZoneInfo("America/New_York")).isoformat()})
+        return {s: per_pick for s in picks_held}, {"rebalanced": False, "month": month,
+                                                   "inferred_from_fills": True}
 
     universe = [str(s).upper() for s in (load_agent_config().get("candidate_sourcing") or {}).get("universe") or []]
     ranking = momentum_ranking(universe, int(mcfg.get("lookback_sessions", 252)), int(mcfg.get("skip_sessions", 21)))
@@ -184,6 +192,21 @@ def momentum_targets(held: dict[str, dict[str, Any]], equity: float) -> tuple[di
     }
     _save_state({**note, "picks": chosen, "at": datetime.now(ZoneInfo("America/New_York")).isoformat()})
     return {s: per_pick for s in chosen}, note
+
+
+def _picks_bought_this_month(core: str | None) -> bool:
+    """Did this account buy anything other than the core since the 1st of this ET
+    month? Read from Alpaca's fills; False when they can't be read."""
+    from trading_agent.data.alpaca_client import get_filled_orders
+
+    now = datetime.now(ZoneInfo("America/New_York"))
+    start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    try:
+        fills = get_filled_orders(since=start)
+    except Exception:  # noqa: BLE001 - unknown means re-rank, as before
+        return False
+    return any(str(f.get("side", "")).lower().endswith("buy") and str(f.get("symbol", "")).upper() != core
+               for f in fills)
 
 
 def _price_for(symbol: str) -> tuple[float, float, float]:
@@ -336,6 +359,7 @@ def rebalance(checkpoint: str) -> list[dict[str, Any]]:
         return results + [result]
     slippage = float(load_risk_limits().get("execution", {}).get("limit_slippage_pct", 1.0)) / 100
     cash_left = cash
+    bought: list[dict[str, Any]] = []
     entry_fields = (note.get("entry_fields") or {}) if isinstance(note, dict) else {}
     for symbol, target in sorted(targets.items(), key=lambda kv: (kv[0] != core, -kv[1])):
         if target <= 0:
@@ -373,6 +397,12 @@ def rebalance(checkpoint: str) -> list[dict[str, Any]]:
         results.append(result)
         if result["status"] == "submitted":
             cash_left -= qty * limit_est
+            bought.append(result)
+    # The broker-side stops are placed right after this returns, from the positions
+    # held. On 2026-12-07 the stop sync ran a second before CVX's buy filled, so CVX
+    # went the night without one: wait for the buys to fill first.
+    for result in bought:
+        result["fill_status"] = _await_fill(result["order"])
     if note:
         for result in results:
             result.setdefault("allocation_note", {k: v for k, v in note.items() if k != "entry_fields"})

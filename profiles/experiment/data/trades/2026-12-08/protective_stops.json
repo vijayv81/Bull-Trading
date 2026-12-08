@@ -1,0 +1,12 @@
+[
+  {
+    "ticker": "CVX",
+    "status": "placed",
+    "qty": 18.0,
+    "stop_price": 186.63,
+    "avg_entry_price": 212.08,
+    "stop_loss_pct": 12.0,
+    "order_id": "12125f75-2392-4e85-b5c2-f5284f12c655",
+    "at": "2026-12-08T00:40:11.335173+00:00"
+  }
+]
