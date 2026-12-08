@@ -110,30 +110,40 @@ The trigger uses a `CRON_TZ=America/New_York` expression (`30 16 * * 1-5`), so
 it follows DST by itself — same as all five cloud routines now (see "Cloud
 cron schedules are DST-aware" below).
 
-## The experiment account (second paper account, 15:55 ET)
+## The experiment account (second paper account, inside pre_close)
 
 Per user instruction 2026-12-05. The main account runs 80% SPY / 20% MTUM; a
 second Alpaca paper account runs the same 80% SPY core with the agent's own
 monthly momentum picks as the 20% satellite, so the two show side by side
-whether the agent's picks beat the ETF. One weekday routine,
-**`bull-trading-experiment` at 15:55 ET** (`CRON_TZ=America/New_York 55 15 * *
-1-5`), runs `TRADING_PROFILE=experiment trading-agent checkpoint pre_close` and
-commits `profiles/experiment/` (its own data and reports) plus
-`data/reference/`. That one run is all the account needs:
+whether the agent's picks beat the ETF. It runs as **step 2 of the main
+`pre_close` routine** (15:45 ET), straight after the main account's checkpoint:
+preconditions (its profile config exists, its keys are set, and its account
+number differs from the main one), then `TRADING_PROFILE=experiment trading-agent
+checkpoint pre_close`, then a commit of `profiles/experiment/` (its own data and
+reports) plus `data/reference/`. A failure in one account's step never skips the
+other's. That one step is all the account needs:
 
 - it researches nothing for a BUY (the satellite is chosen by rank, research only
   vetoes a pick) and scores nothing (the picks exit by their stop or the monthly
   rebalance, never by the score);
 - `execute/allocation.py` buys the core and, on the first run of each month,
-  re-picks the satellite; `execute/protective_stops.py` keeps one GTC stop per pick
-  at the broker, which fires on its own between runs.
+  re-picks the satellite, then waits for its buys to fill;
+  `execute/protective_stops.py` then keeps one GTC stop per pick at the broker,
+  which fires on its own between runs.
+
+**Why not its own routine** (2026-12-07): it first had a separate 15:55 routine,
+`bull-trading-experiment`, now disabled. A scheduled task created from a chat
+session did not carry the repository with it, so that run traded correctly but
+had no branch it could push to, and its pick record, order log and stop log were
+lost. The main `pre_close` routine has the repository attached and saves
+reliably. If the pick record is ever missing anyway, `allocation.momentum_targets()`
+reads this month's fills from the account and does not re-pick.
 
 Its keys are `APCA_EXPERIMENT_API_KEY_ID` / `APCA_EXPERIMENT_API_SECRET_KEY` in the
 cloud environment (named in `config/profiles/experiment/agent_config.yaml`, never
 stored in a file). Its emails are prefixed `[experiment]`. It sends no daily
 summary of its own: the main account's 4:30pm summary compares both accounts with
-SPY ("Accounts vs SPY"). 15:55 runs after the main account's `pre_close` (15:45)
-so their snapshot commits don't race.
+SPY ("Accounts vs SPY").
 
 ## Refining them
 
