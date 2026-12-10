@@ -5,5 +5,12 @@
     "subject": "[Bull-Trading] pre close HALTED for new entries \u2014 exits only",
     "ok": true,
     "error": null
+  },
+  {
+    "at": "2026-12-10T21:43:50.455279+00:00",
+    "channel": "email",
+    "subject": "[Bull-Trading] Daily summary \u2014 2026-12-10 \u2014 change to approve",
+    "ok": true,
+    "error": null
   }
 ]
