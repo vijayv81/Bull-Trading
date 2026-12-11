@@ -1,0 +1,12 @@
+[
+  {
+    "at": "2026-12-11T20:47:10.871138+00:00",
+    "profile": "experiment",
+    "checkpoint": "pre_close",
+    "status": "ran",
+    "recommendations": 0,
+    "failed_tickers": 0,
+    "exits_only": false,
+    "orders": {}
+  }
+]
