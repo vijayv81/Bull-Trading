@@ -1,0 +1,16 @@
+[
+  {
+    "at": "2026-12-11T21:33:51.057489+00:00",
+    "channel": "email",
+    "subject": "[Bull-Trading] Daily summary \u2014 2026-12-11 \u2014 change to approve",
+    "ok": true,
+    "error": null
+  },
+  {
+    "at": "2026-12-11T21:33:55.689500+00:00",
+    "channel": "email",
+    "subject": "[Bull-Trading] Weekly report \u2014 2026-W50",
+    "ok": true,
+    "error": null
+  }
+]
