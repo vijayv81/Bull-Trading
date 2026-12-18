@@ -1,0 +1,16 @@
+[
+  {
+    "at": "2026-12-18T21:33:58.451717+00:00",
+    "channel": "email",
+    "subject": "[Bull-Trading] Daily summary \u2014 2026-12-18",
+    "ok": true,
+    "error": null
+  },
+  {
+    "at": "2026-12-18T21:34:04.059200+00:00",
+    "channel": "email",
+    "subject": "[Bull-Trading] Weekly report \u2014 2026-W51",
+    "ok": true,
+    "error": null
+  }
+]
