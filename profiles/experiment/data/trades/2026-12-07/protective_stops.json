@@ -1,0 +1,54 @@
+[
+  {
+    "ticker": "AMD",
+    "status": "placed",
+    "qty": 9.0,
+    "stop_price": 377.68,
+    "avg_entry_price": 429.177778,
+    "stop_loss_pct": 12.0,
+    "order_id": "6e84dee9-df57-4c48-bdcc-d23a1ce415fb",
+    "at": "2026-12-07T20:57:19.414137Z",
+    "recovered": true,
+    "recovered_at": "2026-12-18T01:14:16.427236+00:00",
+    "recovery_note": "Recovered on 2026-12-18 from Alpaca's own order history: the 2026-12-07 experiment run placed this order but could not push, so its record was lost. Fields the run computed and Alpaca does not keep (the quote at decision time) are left out, not guessed."
+  },
+  {
+    "ticker": "MRK",
+    "status": "placed",
+    "qty": 27.0,
+    "stop_price": 126.05,
+    "avg_entry_price": 143.24,
+    "stop_loss_pct": 12.0,
+    "order_id": "285b417c-82e5-4b44-b2f0-211c4ebe4df4",
+    "at": "2026-12-07T20:57:19.839380Z",
+    "recovered": true,
+    "recovered_at": "2026-12-18T01:14:16.427236+00:00",
+    "recovery_note": "Recovered on 2026-12-18 from Alpaca's own order history: the 2026-12-07 experiment run placed this order but could not push, so its record was lost. Fields the run computed and Alpaca does not keep (the quote at decision time) are left out, not guessed."
+  },
+  {
+    "ticker": "TXN",
+    "status": "placed",
+    "qty": 14.0,
+    "stop_price": 241.03,
+    "avg_entry_price": 273.897143,
+    "stop_loss_pct": 12.0,
+    "order_id": "1e6ae305-1497-4e62-96f3-953ca5200670",
+    "at": "2026-12-07T20:57:20.251229Z",
+    "recovered": true,
+    "recovered_at": "2026-12-18T01:14:16.427236+00:00",
+    "recovery_note": "Recovered on 2026-12-18 from Alpaca's own order history: the 2026-12-07 experiment run placed this order but could not push, so its record was lost. Fields the run computed and Alpaca does not keep (the quote at decision time) are left out, not guessed."
+  },
+  {
+    "ticker": "XOM",
+    "status": "placed",
+    "qty": 24.0,
+    "stop_price": 142.57,
+    "avg_entry_price": 162.01625,
+    "stop_loss_pct": 12.0,
+    "order_id": "ba8c4403-66d1-4768-9868-fe990596e63a",
+    "at": "2026-12-07T20:57:20.521043Z",
+    "recovered": true,
+    "recovered_at": "2026-12-18T01:14:16.427236+00:00",
+    "recovery_note": "Recovered on 2026-12-18 from Alpaca's own order history: the 2026-12-07 experiment run placed this order but could not push, so its record was lost. Fields the run computed and Alpaca does not keep (the quote at decision time) are left out, not guessed."
+  }
+]
