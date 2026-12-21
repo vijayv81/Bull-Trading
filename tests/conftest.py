@@ -48,6 +48,9 @@ def _no_external_side_effects(monkeypatch, tmp_path, request):
     monkeypatch.setattr(alpaca_client, "get_delayed_quote", no_live_data)
     # The market-calendar check fails open, so an unreadable calendar means "run".
     monkeypatch.setattr(alpaca_client, "get_trading_session", no_live_data)
+    # No live dividend history: the scorecard reads it. test_validation calls the real
+    # function against a fake client it imports before this fixture runs.
+    monkeypatch.setattr(alpaca_client, "get_dividend_cash", lambda *a, **k: {})
     monkeypatch.setattr(alpaca_client, "get_open_orders", lambda symbol=None: [])
     # No earnings date known: the blackout doesn't block. Tests of it patch this.
     monkeypatch.setattr(market_data, "get_earnings_dates", lambda ticker: None)

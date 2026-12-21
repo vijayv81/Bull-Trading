@@ -117,6 +117,36 @@ def get_equity_by_close(profile: str = PROFILE) -> dict[str, float]:
     }
 
 
+DIVIDEND_PAGE_SIZE = 100
+
+
+def get_dividend_cash(profile: str = PROFILE, since: str | None = None) -> dict[str, float]:
+    """Cash dividends credited to an account, net of any withholding, summed by the
+    ET date Alpaca credited them (the pay date), from `since` (YYYY-MM-DD) on.
+    Every DIV* activity counts (DIV, and the DIVNRA/DIVTW withholding that offsets
+    it). Read-only.
+
+    Alpaca leaves a dividend out of equity between its ex-date and its pay date,
+    then adds it as cash on the pay date: on 2026-12-18 SPY went ex-dividend and the
+    account's equity dropped with the price, and on 2026-12-16 a COST dividend on
+    shares sold weeks earlier arrived as $90 of cash. reporting/validation.py uses
+    this to measure the account on price returns, like its benchmark."""
+    params: dict[str, Any] = {"activity_types": "DIV,DIVCGL,DIVCGS,DIVFEE,DIVFT,DIVNRA,DIVROC,DIVTW,DIVTXEX",
+                              "direction": "asc", "page_size": DIVIDEND_PAGE_SIZE}
+    if since:
+        params["after"] = since
+    out: dict[str, float] = {}
+    while True:
+        page = _client_for(profile).get("/account/activities", params) or []
+        for activity in page:
+            day = str(activity.get("date") or "")[:10]
+            if day and (since is None or day >= since):
+                out[day] = out.get(day, 0.0) + float(activity.get("net_amount") or 0.0)
+        if len(page) < DIVIDEND_PAGE_SIZE:
+            return out
+        params["page_token"] = page[-1]["id"]
+
+
 def get_latest_quote(ticker: str) -> dict[str, Any]:
     request = StockLatestQuoteRequest(symbol_or_symbols=ticker)
     quotes = data_client().get_stock_latest_quote(request)

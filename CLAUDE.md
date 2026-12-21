@@ -767,7 +767,12 @@ fallback 100% SPY; the agent-picks account is not a candidate before 2027-12-07.
   quote midpoint (10 bps), unexpected orders, allocation errors, holdings vs the
   recipe, broker-side stops, emails delivered, and the main account's tracking
   error against 0.8 SPY + 0.2 MTUM (1%/yr). Returns are shown with a 90% interval
-  and never decide. `routines/validation_scorecard.md` has the full table. It
+  and never decide. The tracking error compares price returns on both sides (2026-12-21):
+  split-adjusted fund closes, and dividend cash (`alpaca_client.get_dividend_cash()`)
+  taken out of the account's return on its pay day. Alpaca drops a dividend from
+  equity on the ex-date and pays it weeks later, so against total-return closes
+  SPY's 12-18 ex-date read as tracking error and failed the 12-19 scorecard
+  (1.69%/yr; 0.31% measured this way). `routines/validation_scorecard.md` has the full table. It
   replaced the weekly learning review on the Saturday trigger.
 - **Run log** (`run_log.record_run()`): every `run_checkpoint()` records
   `ran|skipped|halted|error` in `data/runs/<day>/checkpoint_<name>.json`, so a

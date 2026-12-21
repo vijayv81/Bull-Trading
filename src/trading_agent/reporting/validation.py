@@ -304,21 +304,41 @@ def check_notifications(profile: str, days: list[str], sessions: dict[str, Any],
     return _check("Emails delivered", PASS, "a daily summary went out every trading day; no send failed")
 
 
-def _daily_returns(equity: dict[str, float], start: str) -> dict[str, float]:
+def _daily_returns(equity: dict[str, float], start: str,
+                   income: dict[str, float] | None = None) -> dict[str, float]:
+    """Close-to-close returns from `start` on. `income` (cash credited on a day,
+    e.g. dividends on their pay date) is taken out of that day's return."""
     days = sorted(d for d in equity)
-    return {d: equity[d] / equity[p] - 1 for p, d in zip(days, days[1:]) if p >= start and equity[p] > 0}
+    income = income or {}
+    return {d: (equity[d] - income.get(d, 0.0)) / equity[p] - 1
+            for p, d in zip(days, days[1:]) if p >= start and equity[p] > 0}
 
 
-def _close_returns(symbol: str) -> dict[str, float]:
+def _close_returns(symbol: str, price_only: bool = False) -> dict[str, float]:
+    """Close-to-close returns. Default: split- and dividend-adjusted (total return).
+    `price_only`: split-adjusted only, so a dividend shows as the price drop on the
+    ex-date, the way it shows in an account's equity."""
+    from alpaca.data.enums import Adjustment
+
     from trading_agent.data import alpaca_client
 
-    bars = alpaca_client.get_recent_bars(symbol, lookback_days=120)
+    kwargs = {"adjustment": Adjustment.SPLIT} if price_only else {}
+    bars = alpaca_client.get_recent_bars(symbol, lookback_days=120, **kwargs)
     closes = {alpaca_client._bar_et_date(b): float(b["close"]) for b in bars}
     days = sorted(closes)
     return {d: closes[d] / closes[p] - 1 for p, d in zip(days, days[1:])}
 
 
-def check_tracking(profile: str, equity: dict[str, float], start: str, max_te: float) -> dict[str, Any]:
+def check_tracking(profile: str, equity: dict[str, float], start: str, max_te: float,
+                   dividends: dict[str, float] | None = None) -> dict[str, Any]:
+    """Daily return differences between the account and its recipe, both on price
+    returns: the funds' bars are split-adjusted only, and dividend cash is taken out
+    of the account's return on the day it is paid. Until 2026-12-21 this set the
+    account (which drops by a dividend on the ex-date and gets it back as cash weeks
+    later) against total-return bars, so SPY's 12-18 ex-date and MTUM's 12-15 one
+    read as 0.28 and 0.07 points of tracking error and failed the check at 1.69%/yr,
+    on a day the account matched the price-only recipe within 0.01. `dividends`
+    None means the payments could not be read; the check still runs and says so."""
     core = (load_risk_limits(profile).get("core") or {})
     sat = core.get("satellite") or {}
     if sat.get("mode") != "etf":
@@ -326,8 +346,8 @@ def check_tracking(profile: str, equity: dict[str, float], start: str, max_te: f
                       "see the returns below")
     weights = {str(core["symbol"]).upper(): float(core["target_pct_of_portfolio"]) / 100,
                str(sat["etf"]["symbol"]).upper(): float(sat["etf"]["target_pct_of_portfolio"]) / 100}
-    account = _daily_returns(equity, start)
-    fund = {s: _close_returns(s) for s in weights}
+    account = _daily_returns(equity, start, dividends)
+    fund = {s: _close_returns(s, price_only=True) for s in weights}
     diffs = [account[d] - sum(w * fund[s][d] for s, w in weights.items())
              for d in sorted(account) if all(d in fund[s] for s in weights)]
     if len(diffs) < 5:
@@ -338,9 +358,13 @@ def check_tracking(profile: str, equity: dict[str, float], start: str, max_te: f
     cumulative = (math.prod(1 + x for x in diffs) - 1) * 100
     recipe = " + ".join(f"{w:g} {s}" for s, w in weights.items())
     status = PASS if te <= max_te else FAIL
+    paid = sum(v for d, v in (dividends or {}).items() if d in account)
+    basis = ("dividend payments unreadable, so any paid in the window count as return"
+             if dividends is None else
+             f"price returns, ${paid:,.2f} of dividends paid in the window left out" if paid else "price returns")
     return _check("Tracks its recipe", status,
                   f"vs {recipe} over {len(diffs)} day(s): tracking error {te:.2f}%/yr (limit {max_te:g}%), "
-                  f"cumulative difference {cumulative:+.2f}%")
+                  f"cumulative difference {cumulative:+.2f}% ({basis})")
 
 
 def performance(profile: str, equity: dict[str, float], live_equity: float | None, start: str) -> dict[str, Any]:
@@ -412,7 +436,13 @@ def build_scorecard(as_of: str | None = None, now: datetime | None = None) -> di
             checks.append(check_stops(profile, positions, open_orders))
             checks.append(check_notifications(profile, days, sessions, now))
             try:
-                checks.append(check_tracking(profile, equity, start, float(cfg.get("max_tracking_error_pct", 1.0))))
+                try:
+                    dividends = alpaca_client.get_dividend_cash(profile, start)
+                except Exception as exc:  # noqa: BLE001 - measured without them, and the check says so
+                    print(f"Could not read dividend payments for {profile}: {exc}")
+                    dividends = None
+                checks.append(check_tracking(profile, equity, start, float(cfg.get("max_tracking_error_pct", 1.0)),
+                                             dividends))
                 perf = performance(profile, equity, float(account.get("equity") or 0.0), start)
             except Exception as exc:  # noqa: BLE001
                 checks.append(_check("Tracks its recipe", WARN, f"benchmark bars unavailable: {str(exc)[:160]}"))

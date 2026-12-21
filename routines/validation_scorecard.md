@@ -30,7 +30,7 @@ time, the fallback is 100% SPY. The agent-picks account is not a candidate befor
 | Holdings vs recipe | now: core and satellite within their bands, no stray stocks, cash under `max_cash_pct` (momentum: plus empty pick slots) | Alpaca positions |
 | Broker-side stops | every momentum pick has a stop for the shares held | Alpaca open orders |
 | Emails delivered | a daily summary went out every trading day, no send failed | `data/notifications/<day>/sent.json` (senders) |
-| Tracks its recipe | the main account's daily return vs 0.8 SPY + 0.2 MTUM, tracking error under `max_tracking_error_pct` (1%/yr) | Alpaca equity history + adjusted closes |
+| Tracks its recipe | the main account's daily return vs 0.8 SPY + 0.2 MTUM, tracking error under `max_tracking_error_pct` (1%/yr), both on price returns: dividend cash is taken out of the account's return on its pay day | Alpaca equity history, dividend activities + split-adjusted closes |
 
 A failing run, order, error or email marks that day unclean; the clean-day count
 is the unbroken run of clean trading days up to the latest one. Verdicts: READY
