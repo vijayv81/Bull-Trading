@@ -3,6 +3,7 @@ instruction 2026-12-06: a live account in late January, chosen by a rule
 fixed in advance, not by seven weeks of returns)."""
 
 import json
+import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -11,6 +12,7 @@ import pytest
 from trading_agent import orchestrator as orch
 from trading_agent import run_log
 from trading_agent.reporting import validation as v
+from trading_agent.data.alpaca_client import get_dividend_cash as real_get_dividend_cash
 
 ET = ZoneInfo("America/New_York")
 FULL = lambda d: (datetime.fromisoformat(f"{d}T09:30").replace(tzinfo=ET),  # noqa: E731
@@ -188,7 +190,7 @@ def test_tracking_error_against_the_recipe(data, monkeypatch):
     days = [f"2026-12-{d:02d}" for d in (7, 8, 9, 10, 11, 14, 15)]
     spy = {d: 0.01 * (1 if i % 2 else -1) for i, d in enumerate(days)}
     mtum = {d: 0.02 * (1 if i % 2 else -1) for i, d in enumerate(days)}
-    monkeypatch.setattr(v, "_close_returns", lambda s: spy if s == "SPY" else mtum)
+    monkeypatch.setattr(v, "_close_returns", lambda s, price_only=False: spy if s == "SPY" else mtum)
     equity, value = {}, 100_000.0
     for i, d in enumerate(days):
         if i:
@@ -198,6 +200,71 @@ def test_tracking_error_against_the_recipe(data, monkeypatch):
     assert check["status"] == v.PASS and "0.00%/yr" in check["detail"]
     equity[days[3]] *= 1.02  # a day the account did something the recipe didn't
     assert v.check_tracking("main", equity, "2026-12-07", 1.0)["status"] == v.FAIL
+
+
+def _price_only_recipe(monkeypatch):
+    """SPY and MTUM price returns around their December ex-dates; asserts the check
+    asks for price-only bars."""
+    days = ["2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21"]
+    spy = dict(zip(days, [0.0026, -0.0111, -0.0127, 0.0110, 0.0330, 0.0115, 0.0042]))
+    mtum = dict(zip(days, [-0.0025, -0.0099, -0.0112, 0.0273, 0.0389, 0.0070, -0.0065]))
+
+    def close_returns(symbol, price_only=False):
+        assert price_only, "the recipe must be measured on price returns, like the account"
+        return spy if symbol == "SPY" else mtum
+
+    monkeypatch.setattr(v, "_close_returns", close_returns)
+    equity, value = {}, 72_000.0
+    for i, d in enumerate(days):
+        if i:
+            value *= 1 + 0.8 * spy[d] + 0.2 * mtum[d]
+        equity[d] = value
+    return days, equity
+
+
+def test_ex_dividend_days_are_not_tracking_error(data, monkeypatch):
+    # 12-15 (MTUM) and 12-18 (SPY) went ex-dividend: the account dropped with the
+    # price, and the old total-return comparison read that as a 1.69%/yr FAIL.
+    days, equity = _price_only_recipe(monkeypatch)
+    check = v.check_tracking("main", equity, "2026-12-11", 1.0, {})
+    assert check["status"] == v.PASS and "0.00%/yr" in check["detail"]
+    assert "(price returns)" in check["detail"]
+
+
+def test_dividend_cash_is_left_out_on_its_pay_day(data, monkeypatch):
+    days, equity = _price_only_recipe(monkeypatch)
+    for d in days[days.index("2026-12-16"):]:
+        equity[d] += 90.0  # the COST dividend that arrived as cash on 12-16
+    te = lambda check: float(re.search(r"tracking error ([0-9.]+)%/yr", check["detail"]).group(1))  # noqa: E731
+    with_cash = v.check_tracking("main", equity, "2026-12-11", 1.0, {"2026-12-16": 90.0})
+    # Only the idle $90 itself is left (it sits in cash while the market moves).
+    assert with_cash["status"] == v.PASS and te(with_cash) < 0.1
+    assert "$90.00 of dividends paid in the window left out" in with_cash["detail"]
+    unread = v.check_tracking("main", equity, "2026-12-11", 1.0, None)
+    assert "dividend payments unreadable" in unread["detail"] and te(unread) > 0.5
+
+
+def test_get_dividend_cash_nets_withholding_and_pages(monkeypatch):
+    from trading_agent.data import alpaca_client as ac
+
+    pages = [
+        [{"id": f"a{i}", "date": "2026-12-01", "net_amount": "1"} for i in range(ac.DIVIDEND_PAGE_SIZE - 1)]
+        + [{"id": "last", "date": "2026-12-16", "net_amount": "90"}],
+        [{"id": "b1", "date": "2026-12-16", "net_amount": "-13.5"},  # withholding offsets it
+         {"id": "b2", "date": "2027-01-30", "net_amount": "187.63"}],
+    ]
+    calls = []
+
+    class Client:
+        def get(self, path, params):
+            calls.append((path, dict(params)))
+            return pages[len(calls) - 1]
+
+    monkeypatch.setattr(ac, "_client_for", lambda profile: Client())
+    out = real_get_dividend_cash("main", "2026-12-07")
+    assert out == {"2026-12-16": 76.5, "2027-01-30": 187.63}  # 12-01 is before `since`
+    assert calls[0][0] == "/account/activities" and calls[0][1]["after"] == "2026-12-07"
+    assert calls[1][1]["page_token"] == "last"
 
 
 # --- the verdict --------------------------------------------------------------------------
