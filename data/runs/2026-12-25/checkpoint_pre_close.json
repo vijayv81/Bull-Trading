@@ -1,0 +1,9 @@
+[
+  {
+    "at": "2026-12-25T20:46:42.753209+00:00",
+    "profile": "main",
+    "checkpoint": "pre_close",
+    "status": "skipped",
+    "reason": "The market is closed today (2026-12-25), so the pre_close checkpoint does not run."
+  }
+]
